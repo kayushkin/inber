@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -10,6 +11,11 @@ import (
 )
 
 var redSquare = ToolResultImage{MediaType: "image/png", Base64Data: "cmVk"}
+
+// onePixelPNG is a real PNG, so it passes the check AttachToolResultImage
+// makes of an image's bytes; redSquare, whose bytes are the text "red", is
+// for tests that never go through that door.
+const onePixelPNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 
 func TestAToolResultsImagesGoAfterItsText(t *testing.T) {
 	block := NewToolResultBlockWithImages("call_1", "saved", false, []ToolResultImage{redSquare})
@@ -98,7 +104,9 @@ func TestOnTheAnthropicPathAToolsImageIsInItsToolResult(t *testing.T) {
 	a.tools = []Tool{{
 		Name: "spin", Description: "draws",
 		Run: func(ctx context.Context, input string) (string, error) {
-			AttachToolResultImage(ctx, redSquare)
+			if _, err := AttachToolResultImage(ctx, ToolResultImage{MediaType: "image/png", Base64Data: onePixelPNG}); err != nil {
+				t.Errorf("attach: %v", err)
+			}
 			return "saved", nil
 		},
 	}}
@@ -108,7 +116,60 @@ func TestOnTheAnthropicPathAToolsImageIsInItsToolResult(t *testing.T) {
 		t.Fatalf("the turn made %d calls, want 2", len(provider.requests))
 	}
 	encoded, _ := json.Marshal(provider.requests[1].Messages)
-	if !strings.Contains(string(encoded), `"source":{"data":"cmVk","media_type":"image/png","type":"base64"}`) {
+	if !strings.Contains(string(encoded), `"source":{"data":"`+onePixelPNG+`","media_type":"image/png","type":"base64"}`) {
 		t.Fatalf("the second call's messages carry no image: %s", encoded)
+	}
+}
+
+// A provider answers 400 to an image it cannot read, and the image stays in the
+// conversation, so every later turn fails the same way. The check at the door
+// refuses what no provider takes and attaches nothing.
+func TestAttachRefusesAnImageNoProviderTakes(t *testing.T) {
+	cases := map[string]ToolResultImage{
+		"AVIF bytes labeled PNG": {MediaType: "image/png", Base64Data: "AAAAHGZ0eXBhdmlm"},
+		"text labeled PNG":       {MediaType: "image/png", Base64Data: "cmVk"},
+		"not base64":             {MediaType: "image/png", Base64Data: "not base64!"},
+		"empty":                  {MediaType: "image/png", Base64Data: ""},
+	}
+	for name, image := range cases {
+		t.Run(name, func(t *testing.T) {
+			ctx, attached := ToolResultImagesFor(context.Background())
+			if _, err := AttachToolResultImage(ctx, image); err == nil {
+				t.Fatal("the image was accepted")
+			} else if !strings.Contains(err.Error(), `labeled "image/png"`) {
+				t.Errorf("error %q does not name the label", err)
+			}
+			if images := attached(); len(images) != 0 {
+				t.Fatalf("attached %+v", images)
+			}
+		})
+	}
+}
+
+// The bytes are what the provider reads, so an image providers take goes in
+// under the type its bytes are, whatever its label says, and the caller is
+// told the label was wrong.
+func TestAttachSendsAMislabeledImageUnderTheTypeItsBytesAre(t *testing.T) {
+	ctx, attached := ToolResultImagesFor(context.Background())
+	relabelNote, err := AttachToolResultImage(ctx, ToolResultImage{MediaType: "image/jpeg", Base64Data: onePixelPNG})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(relabelNote, "image/png") {
+		t.Errorf("relabel note = %q, want it to name the type the bytes are", relabelNote)
+	}
+	images := attached()
+	if len(images) != 1 || images[0].MediaType != "image/png" || images[0].Base64Data != onePixelPNG {
+		t.Fatalf("attached %+v", images)
+	}
+
+	if note, err := AttachToolResultImage(ctx, ToolResultImage{MediaType: "image/png", Base64Data: onePixelPNG}); err != nil || note != "" {
+		t.Fatalf("a correctly labeled image: note %q, err %v", note, err)
+	}
+}
+
+func TestAttachOutsideATurnSaysSo(t *testing.T) {
+	if _, err := AttachToolResultImage(context.Background(), ToolResultImage{MediaType: "image/png", Base64Data: onePixelPNG}); !errors.Is(err, ErrNoToolResultImageHolder) {
+		t.Fatalf("err = %v, want ErrNoToolResultImageHolder", err)
 	}
 }

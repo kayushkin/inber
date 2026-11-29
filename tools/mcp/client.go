@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -453,15 +454,32 @@ func (c *Client) CallTool(ctx context.Context, name string, input string) (strin
 	// the text, so a model could not see an image a tool made, and the
 	// bridge's generate_image returns a preview so that it can.
 	var output string
+	var withheldImageNotes []string
 	for _, content := range toolResult.Content {
 		switch content.Type {
 		case "text":
 			output += content.Text
 		case "image":
-			if !toolResult.IsError && !agent.AttachToolResultImage(ctx, agent.ToolResultImage{MediaType: content.MimeType, Base64Data: content.Data}) {
+			if toolResult.IsError {
+				continue
+			}
+			relabelNote, err := agent.AttachToolResultImage(ctx, agent.ToolResultImage{MediaType: content.MimeType, Base64Data: content.Data})
+			switch {
+			case errors.Is(err, agent.ErrNoToolResultImageHolder):
 				log.Printf("[mcp] tool %q returned an image outside a turn, so no model will see it", name)
+			case err != nil:
+				// A refused image is withheld, not sent to be refused again on
+				// every later turn; the model is told, so it does not read
+				// the text as describing a picture it was shown.
+				log.Printf("[mcp] tool %q: image withheld: %v", name, err)
+				withheldImageNotes = append(withheldImageNotes, err.Error())
+			case relabelNote != "":
+				log.Printf("[mcp] tool %q: %s", name, relabelNote)
 			}
 		}
+	}
+	for _, note := range withheldImageNotes {
+		output += "\n[image withheld: " + note + "]"
 	}
 
 	// A failed tool reported as ordinary output is a failure the model reads as

@@ -9,6 +9,10 @@ import (
 	"github.com/kayushkin/inber/agent"
 )
 
+// onePixelPNG is a real PNG, so it passes the check AttachToolResultImage
+// makes of an image's bytes.
+const onePixelPNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
 // An image a tool attaches reaches the model with the next request. Over chat
 // completions that is a user message after the tool message, since a tool
 // message there may hold only text.
@@ -17,7 +21,9 @@ func TestAnImageAToolAttachesReachesTheNextRequest(t *testing.T) {
 		Name:        "draw",
 		Description: "draws",
 		Run: func(ctx context.Context, input string) (string, error) {
-			agent.AttachToolResultImage(ctx, agent.ToolResultImage{MediaType: "image/png", Base64Data: "cmVk"})
+			if _, err := agent.AttachToolResultImage(ctx, agent.ToolResultImage{MediaType: "image/png", Base64Data: onePixelPNG}); err != nil {
+				t.Errorf("attach: %v", err)
+			}
 			return "saved to a.png", nil
 		},
 	}
@@ -31,7 +37,7 @@ func TestAnImageAToolAttachesReachesTheNextRequest(t *testing.T) {
 		t.Fatalf("the loop made %d requests, want 2", len(f.requests))
 	}
 	encoded, _ := json.Marshal(f.request(1).Messages)
-	if !strings.Contains(string(encoded), `"image_url":{"url":"data:image/png;base64,cmVk"}`) {
+	if !strings.Contains(string(encoded), `"image_url":{"url":"data:image/png;base64,`+onePixelPNG+`"}`) {
 		t.Fatalf("the second request carries no image: %s", encoded)
 	}
 }
