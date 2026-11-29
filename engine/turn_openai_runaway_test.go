@@ -41,6 +41,10 @@ func newAlwaysToolCallingOpenAI(t *testing.T) *alwaysToolCallingOpenAI {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		if problem := openAIRequestProblem(req); problem != "" {
+			http.Error(w, problem, http.StatusBadRequest)
+			return
+		}
 		f.mu.Lock()
 		f.requests++
 		n := f.requests

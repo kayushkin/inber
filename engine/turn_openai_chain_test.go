@@ -42,6 +42,10 @@ func newFakeOpenAI(t *testing.T, responses ...agent.OpenAIResponse) *fakeOpenAI 
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		if problem := openAIRequestProblem(req); problem != "" {
+			http.Error(w, problem, http.StatusBadRequest)
+			return
+		}
 		f.mu.Lock()
 		f.requests = append(f.requests, req)
 		var resp agent.OpenAIResponse
