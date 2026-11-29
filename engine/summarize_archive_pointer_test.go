@@ -86,7 +86,7 @@ func summaryBlockOf(t *testing.T, e *Engine) string {
 func TestCompactionPointsAtTheArchiveWhenMemoryExpandIsOnTheWire(t *testing.T) {
 	e, store := stubbedSummaryEngine(t, []agent.Tool{namedTool("read_files"), namedTool(memoryExpandToolName)})
 
-	if err := e.summarizeIfNeeded(context.Background()); err != nil {
+	if err := e.summarizeIfNeeded(context.Background(), ""); err != nil {
 		t.Fatalf("summarizeIfNeeded: %v", err)
 	}
 
@@ -106,7 +106,7 @@ func TestCompactionPointsAtTheArchiveWhenMemoryExpandIsOnTheWire(t *testing.T) {
 func TestCompactionPointsAtNothingWhenMemoryExpandIsNotOnTheWire(t *testing.T) {
 	e, _ := stubbedSummaryEngine(t, []agent.Tool{namedTool("read_files")})
 
-	if err := e.summarizeIfNeeded(context.Background()); err != nil {
+	if err := e.summarizeIfNeeded(context.Background(), ""); err != nil {
 		t.Fatalf("summarizeIfNeeded: %v", err)
 	}
 
@@ -122,7 +122,7 @@ func TestCompactionPointsAtNothingAfterMemoryExpandIsDisabled(t *testing.T) {
 	e, _ := stubbedSummaryEngine(t, []agent.Tool{namedTool("read_files"), namedTool(memoryExpandToolName)})
 	e.SetDisabledTools([]string{memoryExpandToolName})
 
-	if err := e.summarizeIfNeeded(context.Background()); err != nil {
+	if err := e.summarizeIfNeeded(context.Background(), ""); err != nil {
 		t.Fatalf("summarizeIfNeeded: %v", err)
 	}
 

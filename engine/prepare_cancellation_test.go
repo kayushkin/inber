@@ -38,7 +38,7 @@ func TestSummarizeIfNeededStopsOnACanceledTurn(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	err := e.summarizeIfNeeded(ctx)
+	err := e.summarizeIfNeeded(ctx, "")
 	if err == nil {
 		t.Fatal("summarizeIfNeeded returned nil on a canceled context — the summary API call was made anyway")
 	}
@@ -65,7 +65,7 @@ func TestSummarizeIfNeededOnALiveContextReachesTheAPICall(t *testing.T) {
 		}
 	}()
 
-	_ = e.summarizeIfNeeded(context.Background())
+	_ = e.summarizeIfNeeded(context.Background(), "")
 }
 
 // An explicit compact is not a step inside a turn, so a turn interrupt does not

@@ -25,6 +25,13 @@ type SummarizeConfig struct {
 	// The caller answers from the tools it actually put on the wire, not from a
 	// guess: engine.summarizeIfNeeded reads EnabledToolNames.
 	ArchiveIsRecallable bool
+	// CallerInstructionForWhatToKeep is what the person who asked for this
+	// compaction said it must keep, as free text; empty when nobody said. It is
+	// set per call, not per role: only the explicit compact endpoint has one to
+	// give (llm-bridge-server's CompactParams.Summary, which Claude Code turns
+	// into "/compact <instruction>"). The automatic compaction inside a turn
+	// leaves it empty.
+	CallerInstructionForWhatToKeep string
 }
 
 // DefaultSummarizeConfig returns defaults based on agent role

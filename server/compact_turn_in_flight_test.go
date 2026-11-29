@@ -173,3 +173,36 @@ func runTurnAsFarAsATestCanTakeIt(s *Session) {
 	//nolint:errcheck // the turn is expected not to finish; see above.
 	s.turn(context.Background(), "hello")
 }
+
+// A compact body that does not decode used to be ignored, so the compaction ran
+// and the caller's instruction for what to keep was silently dropped.
+func TestCompactRefusesABodyThatDoesNotDecode(t *testing.T) {
+	g, s := sessionForCompact(t, Idle)
+
+	before := len(s.Engine.Messages)
+	req := httptest.NewRequest(http.MethodPost, "/sessions/"+s.Key+"/compact", strings.NewReader(`{"summary": 42}`))
+	rec := httptest.NewRecorder()
+	g.handleBridgeCompact(rec, req, s.Key)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("a compact body that does not decode answered %d, want %d: %s", rec.Code, http.StatusBadRequest, rec.Body.String())
+	}
+	if got := len(s.Engine.Messages); got != before {
+		t.Errorf("a refused compact still changed the conversation: %d messages, want %d", got, before)
+	}
+}
+
+// The control: no body at all is a compaction with no instruction, not a bad
+// request. Without it the test above passes against a handler that refuses
+// everything.
+func TestCompactAcceptsAnEmptyBody(t *testing.T) {
+	g, s := sessionForCompact(t, Idle)
+
+	req := httptest.NewRequest(http.MethodPost, "/sessions/"+s.Key+"/compact", nil)
+	rec := httptest.NewRecorder()
+	g.handleBridgeCompact(rec, req, s.Key)
+
+	if rec.Code == http.StatusBadRequest {
+		t.Fatalf("an empty compact body was refused as a bad request: %s", rec.Body.String())
+	}
+}

@@ -503,18 +503,24 @@ func (e *Engine) applyDisabledTools() {
 	e.agentTools = filtered
 }
 
-// CompactContext triggers conversation summarization/pruning, optionally
-// incorporating a user-provided summary. Returns the number of messages removed.
+// CompactContext triggers conversation summarization/pruning. Returns the
+// number of messages removed.
+//
+// instructionForWhatToKeep is the caller's optional instruction for what the
+// summary must keep — llm-bridge-server's CompactParams.Summary, the same text
+// Claude Code takes as "/compact <instruction>". It is added to the summarizer's
+// prompt, not used as the summary. Below the summarize trigger no summary is
+// written, so the instruction has nothing to act on (todo 24bdb603).
 //
 // ctx belongs to whoever asked for the compaction. This is an explicit request,
 // not a step inside a turn, so it is not bound by a turn interrupt and never
 // was: the caller that reaches it is an HTTP handler, and the context that
 // stops it is that request's own.
-func (e *Engine) CompactContext(ctx context.Context, summary string) (int, error) {
+func (e *Engine) CompactContext(ctx context.Context, instructionForWhatToKeep string) (int, error) {
 	before := len(e.Messages)
 
 	// Run summarization first.
-	summarizeErr := e.summarizeIfNeeded(ctx)
+	summarizeErr := e.summarizeIfNeeded(ctx, instructionForWhatToKeep)
 
 	// Then run prune. Prune is independent of the summarizer and makes no API call,
 	// so it still runs and still counts even when the summary could not be produced.

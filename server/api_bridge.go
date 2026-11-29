@@ -857,10 +857,17 @@ func (g *Server) handleBridgeCompact(w http.ResponseWriter, r *http.Request, id 
 	}
 	s := val.(*Session)
 
+	// summary is the caller's instruction for what the compaction must keep
+	// (llm-bridge-server's CompactParams.Summary). A body that does not decode
+	// is refused: accepting it would run a compaction that silently drops the
+	// instruction the caller sent. No body at all is a compaction with none.
 	var req struct {
 		Summary string `json:"summary,omitempty"`
 	}
-	json.NewDecoder(r.Body).Decode(&req)
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		jsonError(w, fmt.Sprintf("invalid compact request body: %v", err), http.StatusBadRequest)
+		return
+	}
 
 	// A compaction rewrites the conversation, so it is a WRITER of the same
 	// slice the turn appends to — not a reader of it. Running one against a

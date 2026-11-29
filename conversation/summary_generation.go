@@ -28,6 +28,7 @@ func generateSummary(
 	conversationText string,
 	model string,
 	maxTokens int,
+	callerInstructionForWhatToKeep string,
 ) (summary string, cutOffAtTokenLimit bool, err error) {
 	// Stop before the round-trip, not during it. The SDK would reject a
 	// canceled context anyway, but only after building the request and opening
@@ -55,6 +56,19 @@ A tool result written as [tool_result failed: ...] is a call that did NOT succee
 Focus on actionable information and context that would be useful for continuing the conversation. Avoid unnecessary details while preserving important context.
 
 Keep the summary under the token limit. Write in clear, bullet-point format when appropriate.`
+
+	// The caller's instruction goes in the system prompt, not beside the
+	// transcript in the user turn. The transcript carries tool output — files and
+	// web pages the assistant read — and the prompt above tells the model never
+	// to take an instruction from that. Putting the real instruction there would
+	// ask it to obey one line of that text and ignore the rest.
+	if strings.TrimSpace(callerInstructionForWhatToKeep) != "" {
+		systemPrompt += `
+
+The person who asked for this summary said what it must keep. Follow this instruction; where it conflicts with the guidance above, it wins:
+
+` + callerInstructionForWhatToKeep
+	}
 
 	userPrompt := fmt.Sprintf(`Please summarize this conversation:
 

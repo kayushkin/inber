@@ -63,7 +63,10 @@ func (e *Engine) RestoreSession(messages []anthropic.MessageParam, turnCounter i
 // context, so a client that hangs up stops paying for a summary nobody will
 // read. There is no single policy to pick here because the two callers are not
 // the same piece of work.
-func (e *Engine) summarizeIfNeeded(ctx context.Context) error {
+//
+// callerInstructionForWhatToKeep is what the person asking for an explicit
+// compaction said the summary must keep; a turn's automatic compaction passes "".
+func (e *Engine) summarizeIfNeeded(ctx context.Context, callerInstructionForWhatToKeep string) error {
 	role := conversation.RoleDefault
 	if e.AgentConfig != nil && e.AgentConfig.Role != "" {
 		role = conversation.AgentRole(strings.ToLower(e.AgentConfig.Role))
@@ -75,6 +78,7 @@ func (e *Engine) summarizeIfNeeded(ctx context.Context) error {
 	// never configured with — or one SetDisabledTools has since taken away —
 	// never gets advertised to the model.
 	cfg.ArchiveIsRecallable = e.hasEnabledTool(memoryExpandToolName)
+	cfg.CallerInstructionForWhatToKeep = callerInstructionForWhatToKeep
 
 	if !conversation.ShouldSummarize(e.Messages, cfg) {
 		return nil

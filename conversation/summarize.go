@@ -60,7 +60,7 @@ func SummarizeConversation(
 		summaryModel = model
 	}
 
-	summary, cutOffAtTokenLimit, err := generateSummary(ctx, client, oldText, summaryModel, cfg.MaxSummaryTokens)
+	summary, cutOffAtTokenLimit, err := generateSummary(ctx, client, oldText, summaryModel, cfg.MaxSummaryTokens, cfg.CallerInstructionForWhatToKeep)
 	if err != nil {
 		return messages, result, fmt.Errorf("summarizing %d earlier turns: %w", result.SummarizedTurns, err)
 	}

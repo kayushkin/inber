@@ -55,7 +55,7 @@ func summarizingEngineWithFrozenBoundary(t *testing.T, boundary int) (*Engine, s
 	named := firstTextOf(t, engine.Messages[boundary])
 
 	before := len(engine.Messages)
-	if err := engine.summarizeIfNeeded(context.Background()); err != nil {
+	if err := engine.summarizeIfNeeded(context.Background(), ""); err != nil {
 		t.Fatalf("summarizeIfNeeded: %v", err)
 	}
 	// Without this the tests below would pass against a fixture that never reached
@@ -151,7 +151,7 @@ func TestAConversationTooShortToSummarizeKeepsItsFrozenBoundary(t *testing.T) {
 	named := firstTextOf(t, engine.Messages[10])
 
 	before := len(engine.Messages)
-	if err := engine.summarizeIfNeeded(context.Background()); err != nil {
+	if err := engine.summarizeIfNeeded(context.Background(), ""); err != nil {
 		t.Fatalf("summarizeIfNeeded: %v", err)
 	}
 	if len(engine.Messages) != before {
