@@ -194,6 +194,17 @@ func (e *Engine) buildHooks() *agent.Hooks {
 			return result
 		}
 		hooks.OnResponse = func(resp *anthropic.Message) {
+			// The tool inputs cache only has to last from a call's OnToolCall to
+			// its PostToolResult, and both provider loops run every tool of a
+			// batch, post-hooks included, before they ask the model again. So a
+			// new response means every entry already here is spent. The delete in
+			// PostToolResult alone never frees a failed call (the Anthropic loop
+			// skips PostToolResult for it; the OpenAI loop's call returns before
+			// the delete) or a chained one (its "-chain" id never reaches
+			// PostToolResult), and each entry holds the call's whole input.
+			// Sweeping here frees both and changes no hook's answer.
+			clear(e.toolInputsCache)
+
 			stopReason := string(resp.StopReason)
 			toolCalls := 0
 			for _, block := range resp.Content {
