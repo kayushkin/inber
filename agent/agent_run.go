@@ -525,11 +525,28 @@ func (a *Agent) executeTools(ctx context.Context, resp *anthropic.Message, tools
 			continue
 		}
 
+		// Apply truncation/modification before adding to conversation. It runs
+		// before the read cache is told about this block, because the cache
+		// must describe what the model was given, not what the tool returned.
+		finalOutput := output
+		if a.hooks != nil && a.hooks.ModifyToolResult != nil {
+			if modified := a.hooks.ModifyToolResult(block.ID, block.Name, output, false); modified != "" {
+				finalOutput = modified
+			}
+		}
+		// A cut result is not a full read. Recording it would answer the next
+		// read of the path with "already in context" while the model holds only
+		// the head and tail. The output is the primary and chained results
+		// joined, and a cut of the join cannot say which part it took from, so
+		// neither read is recorded. Invalidation below still runs: a write or
+		// shell happened whether or not its result was cut.
+		modelGotWholeResult := finalOutput == output
+
 		// Record full reads in the cache. Each call is recorded from its own
 		// output: reading the combined text would credit the primary read with
 		// the line count printed by whatever the chain read afterwards.
 		if a.readCache != nil {
-			if path, isFull := isFullRead(block.Name, outcome.primaryInput); isFull {
+			if path, isFull := isFullRead(block.Name, outcome.primaryInput); isFull && modelGotWholeResult {
 				if lines := extractCompleteFileLines(outcome.primaryOutput); lines > 0 {
 					a.readCache.RecordFullRead(path, lines)
 				}
@@ -548,21 +565,13 @@ func (a *Agent) executeTools(ctx context.Context, resp *anthropic.Message, tools
 				if invalidatesEverything(outcome.chainTool) {
 					a.readCache.InvalidateAll()
 				}
-				if !outcome.chainFailed {
+				if !outcome.chainFailed && modelGotWholeResult {
 					if path, isFull := isFullRead(outcome.chainTool, outcome.chainInput); isFull {
 						if lines := extractCompleteFileLines(outcome.chainOutput); lines > 0 {
 							a.readCache.RecordFullRead(path, lines)
 						}
 					}
 				}
-			}
-		}
-
-		// Apply truncation/modification before adding to conversation
-		finalOutput := output
-		if a.hooks != nil && a.hooks.ModifyToolResult != nil {
-			if modified := a.hooks.ModifyToolResult(block.ID, block.Name, output, false); modified != "" {
-				finalOutput = modified
 			}
 		}
 
