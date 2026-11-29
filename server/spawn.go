@@ -153,12 +153,11 @@ type SpawnResult struct {
 	Commits     map[string]string `json:"commits,omitempty"` // repo → hash
 }
 
-// Spawn creates a child session and enqueues its work.
-// Returns immediately. Result delivered to parent async.
 // startChildSpawn spawns the child session a caller asked for, through the
 // injected implementation when there is one.
 //
-// The seam exists for the spawn tool's own reply. Spawn creates a real child
+// The seam exists for the spawn tool's own reply and for the context the HTTP
+// spawn routes pass. Spawn creates a real child
 // session, a real request row and a live goroutine, so a test that reaches the
 // tool's returned string through the real Spawn is not testing the tool — it is
 // standing up half a server. Nil means the real thing and nothing changes.
@@ -169,6 +168,8 @@ func (g *Server) startChildSpawn(ctx context.Context, req SpawnRequest) (*SpawnR
 	return g.Spawn(ctx, req)
 }
 
+// Spawn creates a child session and enqueues its work.
+// Returns immediately. Result delivered to parent async.
 func (g *Server) Spawn(ctx context.Context, req SpawnRequest) (*SpawnResponse, error) {
 	// Validate parent.
 	val, ok := g.sessions.Load(req.ParentKey)
@@ -528,7 +529,7 @@ func (g *Server) ForkAndSpawn(ctx context.Context, parentKey string, tasks []Spa
 		task.ParentKey = parentKey
 		task.Fork = true
 
-		resp, err := g.Spawn(ctx, task)
+		resp, err := g.startChildSpawn(ctx, task)
 		if err != nil {
 			logger.WithComponent("spawn").Error("fork-spawn failed", map[string]interface{}{
 				"agent": task.Agent,
