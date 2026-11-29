@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -103,9 +104,9 @@ func (c *OpenAIClient) ChatCompletion(ctx context.Context, req OpenAIRequest) (*
 	}
 	defer httpResp.Body.Close()
 
-	respBytes, err := io.ReadAll(httpResp.Body)
+	respBytes, err := readProviderResponseBody(httpResp.Body, maxProviderResponseBodyBytes)
 	if err != nil {
-		return nil, fmt.Errorf("read response: %w", err)
+		return nil, fmt.Errorf("read response (status %d): %w", httpResp.StatusCode, err)
 	}
 
 	if httpResp.StatusCode != http.StatusOK {
@@ -118,4 +119,29 @@ func (c *OpenAIClient) ChatCompletion(ctx context.Context, req OpenAIRequest) (*
 	}
 
 	return &resp, nil
+}
+
+// maxProviderResponseBodyBytes is the most this client reads of one response
+// body, error responses included. The client's Timeout bounds how long a read
+// may take, not how much it may buffer, and Content-Length cannot stand in: it
+// is absent under chunked encoding and counts compressed bytes under gzip. The
+// limit counts the bytes the body yields after net/http has decompressed it.
+// 16 MiB follows goose's MAX_PROVIDER_JSON_RESPONSE_BYTES (block/goose#11109).
+const maxProviderResponseBodyBytes = 16 << 20
+
+// ErrProviderResponseTooLarge reports a response body longer than the client
+// will read. The call fails rather than parsing a prefix of the body.
+var ErrProviderResponseTooLarge = errors.New("provider response body is larger than the client reads")
+
+// readProviderResponseBody reads body whole, or fails with
+// ErrProviderResponseTooLarge once it yields more than limit bytes.
+func readProviderResponseBody(body io.Reader, limit int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(body, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("%w: more than %d bytes", ErrProviderResponseTooLarge, limit)
+	}
+	return data, nil
 }
