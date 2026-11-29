@@ -1225,3 +1225,45 @@ inber fails the other way. `mapOpenAIFinishReason` sends every reason it does no
 - **What inber should consider:** make the default case an error, and map the three Z.AI values to the stop reasons inber already handles (`max_tokens` for the first, `refusal` for `sensitive`). A fix has to decide whether an unknown reason keeps its partial text, as the cut-off and filter paths do, and whether it counts against model health. No new todo: that card carries it, and should not be closed on its deploy without this item moving somewhere.
 
 **Screened, nothing new to inber:** #66504 (when a required key is missing, the error now shows the wrong-named keys the model sent) and #66665 (replace-all built the file once per match) belong to `edit_files`, which tool-store implements. #66332 (status changes that arrive seconds apart are grouped into one wake, 15 s quiet or 30 s at most): inber wakes an idle parent once per finished child (`server/spawn_delivery.go:101`), which is the same cost, but children finish minutes apart, not seconds; a design note, not a defect. #66588, #66391, #65774, #66430, #66670: MCP over HTTP, permission lists, a Muse-only replay rule and UI.
+
+## 2026-11-28: a cut inside a line hides the match, and its marker gets written back to files
+
+Four fixes to `read` and `grep`, each backed by an eval.
+[#66927](https://github.com/anomalyco/opencode/pull/66927): `read` cut every line at 2,000
+characters and put `... (line truncated to 2000 chars)` inside the content. Models wrote that
+text back into files and broke valid JSON, and across eleven models the cut caused false "not in
+the file" answers (19 in one run). Lines now come back whole; a line bigger than a page is shown
+as an excerpt under a label on its own line that gives the line's size.
+[#67017](https://github.com/anomalyco/opencode/pull/67017): a grep hit on a long line was
+previewed as the line's first 2,000 characters, so on one-line files (bundles, minified JSON)
+most previews did not hold the match. The preview is now a window around the match, and small
+models stopped answering "it isn't in the file" and used about a fifth of the tokens.
+[#67042](https://github.com/anomalyco/opencode/pull/67042) adds "(3 matches, showing the
+first)" after a model said "not found" three times on a line with three matches.
+[#67060](https://github.com/anomalyco/opencode/pull/67060) caps grep output at 50 KB on whole
+matches.
+
+inber's file tools never cut a line (`tool-store/tools/fs.go:83-146`), but inber then cuts every
+tool result over 1,000 estimated tokens to its first 2,000 and last 800 bytes
+(`session/truncate.go:58-95`, `:98-131`) and puts `[... truncated N tokens ...]` between them, on
+lines of its own inside the content (`session/truncate.go:123-130`). Measured 2026-11-28 with a
+throwaway test, one 10,006-byte line with a marker word in the middle: a ranged `read_files` of
+that line comes back as 2,835 bytes without the word, and so does an `rg` hit on it through
+`shell_commands`, for agent names `coder` and `orchestrator`; `project` and `run` get all of it.
+So both of opencode's failures apply. A search reports a hit the model cannot see, and no
+`read_files` call returns the middle of a line over 4,000 bytes, because offset and limit count
+lines. The marker sits where file text was, and nothing stops a `write_files` call from carrying
+it back into the file (no check for it in `tool-store/tools/fs.go`).
+
+- **What inber should consider:** this is open todo `b8df006b-3ed1-46ea-bdf4-6c64b9420af6`
+  (a file read is cut after the read cache records it as whole), with two costs that todo did
+  not have: the ranged read it names as the way to the middle does not work for a long line, and
+  the marker can be written back. The measurement is appended there. A fix has to decide whether
+  the cut leaves `read_files` alone, whether a cut may land inside a line at all, and whether a
+  search result gets a window around the match instead of a head and a tail. No new todo.
+
+**Screened, nothing new to inber:** #66931 (a broken MCP server config fails only that server):
+inber refuses the whole session and names the server (`server/session_mcp.go:49-65`, `:86-111`),
+which is its fail-loud choice. #67051 (agent id from a `name` field), #66923 and #66915 (MCP
+sign-in state, MCP SDK out of startup), #67018, #66867, #67026, #67023, #66954 (MCP tests,
+machine links, workerd): no counterpart.

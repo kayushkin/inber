@@ -879,3 +879,50 @@ hosted worker's turns), #64388, #64398, #64415, #64416 (sandbox paths); dexto #1
 #1386, #1377; opencode #66229, #66711, #66879: no counterpart in inber. Claude Code: `mods/`
 updates and one issue-triage change, no release since 2.1.332. cline, goose, gemini-cli, aider:
 releases, dependencies and UI only since the last run.
+
+**2026-11-28 run.** No paper written up. arXiv listed nothing after 25 November (a holiday
+gap), so this run went back over 23 to 25 November with a wider query and read sixteen more
+abstracts. Four bear on open todos, each checked against the code named:
+
+- [2611.33605](https://arxiv.org/abs/2611.33605) (25 November; seven models, fault injection
+  into MCP and skill workflows): after a failed step an agent replans, and the new route can
+  finish the task without the protection the first one had. inber's refusal is such a failure.
+  In Assist mode a write is refused with "holds this tool for approval, and this session has no
+  approver to ask" (`engine/build_hooks.go:101-102`), and every tool the guard does not list as
+  dangerous then runs unasked (`guard/guard.go:177-184`, `:327-333`). The routes left open are
+  open todos `27dd7892-046e-4dcb-be31-16864d974a6f` and `9eeba694-6fc0-4e1e-9958-a0a988c0dae1`; the paper is
+  the evidence that a model takes them without being attacked.
+- [2611.30750](https://arxiv.org/abs/2611.30750) (23 November; 604 releases of 39 public MCP
+  servers): 412 of 580 compatible schema changes widened an argument, at least 76 of them one
+  that carries authority, and none of 8 clients asked again. inber passes each server's
+  description and schema to the model as listed at session start
+  (`server/session_mcp.go:134-143`) and asks about no MCP tool, open todo
+  `d1e28770-ca5c-4736-b432-2ed5f41505ba`. An approval added there should be keyed to the schema, not the name.
+- [2611.32668](https://arxiv.org/abs/2611.32668) (24 November; 47 design documents, nine seeded
+  defects each): a reviewer given only the document found 62.4% of omitted decisions, against
+  94.8% when given the conversation that produced it; defects visible in the document were
+  found equally often either way. inber can do either: a child gets the bare task
+  (`server/spawn.go:378`) unless the parent sets `fork`, which copies the parent's conversation
+  (`server/spawn.go:292-293`). The `spawn_agent` description says what `fork` does and not when
+  to use it (`server/spawn_tools.go:76-78`). The paper gives the rule for review work: fork when
+  the child must check the work against what was agreed, not when it must judge whether the
+  result reads clearly on its own. Entry 27 left `fork` out of its account of the spawn path.
+- [2611.33402](https://arxiv.org/abs/2611.33402) (24 November): guidance on which subtasks to
+  delegate, built from past runs, raised a lead's Terminal-Bench pass rate from 54% to 61% at
+  similar cost; the subtask list alone, with no worker, also cut cost. inber's `spawn_agent`
+  description gives no such guidance (`server/spawn_tools.go:76-78`), as entry 27 says.
+
+Screened by abstract, no counterpart in inber: 2611.31338 (a tool catalog is as weak as its
+worst manifest), 2611.31424 (injections built from a benign conversation), 2611.32365,
+2611.34327 (routing cost), 2611.31063, 2611.33022 (error tracing across agents), 2611.33612
+(memory from failures and successes), 2611.31794, 2611.31739, 2611.31460, 2611.30574,
+2611.32415. All four papers above were read from the abstract only.
+
+Upstream the same day. opencode #66927, #67017, #67042 and #67060 (a cut inside a line hides a
+search hit, and its marker gets written back into files) are written up in
+`docs/comparisons/opencode.md`, 2026-11-28, with a measurement against inber's own cut; that is
+open todo `b8df006b-3ed1-46ea-bdf4-6c64b9420af6`, and the measurement is appended there. codex #64540 (one
+stream's burst filled a shared relay queue), #64527, #64422; dexto #1400, #1395, #1393, #1389,
+#1380: no counterpart in inber. Claude Code: `mods/` updates only, no release since 2.1.332.
+cline, goose, gemini-cli, aider: nothing but notices and dependencies since the last run. No
+new todo this run, and none held back.
