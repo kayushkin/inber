@@ -64,7 +64,7 @@ func NewEngineBenchmark(ctx context.Context, cfg EngineConfig) (*Engine, Benchma
 
 	// Phase 2: Load agent configuration
 	phaseStart = time.Now()
-	agentName, identityText, agentConfig, err := loadAgentConfig(cfg.AgentStorePath, cfg.AgentName, cfg.CommandName, cfg.ModelExplicitlySet)
+	agentName, identityText, agentConfig, err := loadAgentConfig(cfg.AgentStore, cfg.AgentName, cfg.CommandName, cfg.ModelExplicitlySet)
 	if err != nil {
 		return nil, timing, err
 	}
@@ -156,7 +156,7 @@ func NewEngineBenchmark(ctx context.Context, cfg EngineConfig) (*Engine, Benchma
 
 	// Phase 8: Setup agent registry
 	phaseStart = time.Now()
-	agentRegistry, err := setupAgentRegistry(e.AgentConfig, cfg.ExtraTools, e.Client, repoRoot, modelClient, e.modelStore, e.MemStore, cfg.AgentStorePath, cfg.LogstackURL, cfg.InberServerURL, cfg.ToolConnections)
+	agentRegistry, err := setupAgentRegistry(e.AgentConfig, cfg.ExtraTools, e.Client, repoRoot, modelClient, e.modelStore, e.MemStore, cfg.AgentStore, cfg.LogstackURL, cfg.InberServerURL, cfg.ToolConnections)
 	if err != nil {
 		return nil, timing, err
 	}

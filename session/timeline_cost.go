@@ -2,7 +2,7 @@ package session
 
 import (
 	"github.com/kayushkin/inber/agent"
-	modelstore "github.com/kayushkin/model-store"
+	"github.com/kayushkin/inber/internal/modelstoreaccess"
 )
 
 // Both functions here take the model registry rather than defaulting it,
@@ -18,7 +18,7 @@ import (
 
 // CalcCost calculates cost from the model that ran and its token counts,
 // without cache adjustment.
-func CalcCost(model string, inTok, outTok int, store *modelstore.Store) float64 {
+func CalcCost(model string, inTok, outTok int, store modelstoreaccess.Catalog) float64 {
 	info := agent.GetModelInfo(model, store)
 	return (float64(inTok)*info.InputCostPer1M + float64(outTok)*info.OutputCostPer1M) / 1_000_000
 }
@@ -46,7 +46,7 @@ func CalcCost(model string, inTok, outTok int, store *modelstore.Store) float64 
 // charge and therefore the MaxCost cap, the request rows, the spawn path, and
 // the TotalUSD reported over the bridge — so the understatement was in all of
 // them at once.
-func CalcCostWithCache(model string, inTok, outTok, cacheRead, cacheWrite int, store *modelstore.Store) float64 {
+func CalcCostWithCache(model string, inTok, outTok, cacheRead, cacheWrite int, store modelstoreaccess.Catalog) float64 {
 	info := agent.GetModelInfo(model, store)
 	inputCost := float64(inTok) * info.InputCostPer1M
 	cacheReadCost := float64(cacheRead) * info.InputCostPer1M * 0.1

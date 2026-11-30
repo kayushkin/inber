@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/kayushkin/inber/agent/registry"
+	"github.com/kayushkin/inber/internal/agentstoreaccess"
 )
 
 func tempStore(t *testing.T) *Store {
@@ -32,7 +33,7 @@ func tempStore(t *testing.T) *Store {
 // caller of this helper therefore treats a later failure as fatal.
 func skipUnlessThisHostCanConfigureAnInberAgent(t *testing.T) {
 	t.Helper()
-	if _, err := registry.LoadFromAgentStore(""); err != nil {
+	if _, err := registry.LoadFromAgentStore(agentstoreaccess.Location{}); err != nil {
 		t.Skipf("this host has no inber agent registered in agent-store (%v); "+
 			"engine construction cannot be exercised here", err)
 	}

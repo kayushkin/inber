@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/kayushkin/inber/agent"
+	"github.com/kayushkin/inber/internal/agentstoreaccess"
 	"github.com/kayushkin/inber/server"
 	"github.com/kayushkin/llm-bridge/msg"
 	"github.com/kayushkin/llm-bridge/servicesettings"
@@ -72,13 +73,13 @@ func TestTheSettingsGiveTheServerTheSameValuesItAlwaysRead(t *testing.T) {
 	}
 
 	var bare server.Config
-	applySettings(&bare, nothing)
+	applySettings(&bare, nothing, nil)
 	if bare.NatsURL != "nats://localhost:4222" || bare.BusToken != "" {
 		t.Errorf("nothing set, no config file: %+v", bare)
 	}
 
 	fromFile := server.Config{NatsURL: "nats://file:4222", BusToken: "file-bus"}
-	applySettings(&fromFile, nothing)
+	applySettings(&fromFile, nothing, nil)
 	if fromFile.NatsURL != "nats://file:4222" || fromFile.BusToken != "file-bus" {
 		t.Errorf("nothing set left the config file's values as %+v", fromFile)
 	}
@@ -93,7 +94,7 @@ func TestTheSettingsGiveTheServerTheSameValuesItAlwaysRead(t *testing.T) {
 		t.Errorf("empty AUTH_STORE_URL = %q", got)
 	}
 	fromFile = server.Config{NatsURL: "nats://file:4222", BusToken: "file-bus"}
-	applySettings(&fromFile, empty)
+	applySettings(&fromFile, empty, nil)
 	if fromFile.NatsURL != "nats://file:4222" || fromFile.BusToken != "file-bus" {
 		t.Errorf("empty variables overrode the config file: %+v", fromFile)
 	}
@@ -111,7 +112,7 @@ func TestTheSettingsGiveTheServerTheSameValuesItAlwaysRead(t *testing.T) {
 		t.Errorf("auth-store settings not read back: %q", set.String(settingAuthStoreURL))
 	}
 	fromFile = server.Config{NatsURL: "nats://file:4222", BusToken: "file-bus"}
-	applySettings(&fromFile, set)
+	applySettings(&fromFile, set, nil)
 	if fromFile.NatsURL != "nats://env:4222" || fromFile.BusToken != "env-bus" {
 		t.Errorf("set variables did not win over the config file: %+v", fromFile)
 	}
@@ -121,8 +122,8 @@ func TestTheSettingsGiveTheServerTheSameValuesItAlwaysRead(t *testing.T) {
 
 	// The three the library packages used to read themselves. Unset, they are
 	// agent-store's default path, no logstack and no blueprint, as before.
-	if bare.AgentStorePath != "" || bare.LogstackURL != "" || bare.Blueprint {
-		t.Errorf("nothing set: agent-store %q, logstack %q, blueprint %v", bare.AgentStorePath, bare.LogstackURL, bare.Blueprint)
+	if bare.AgentStore != (agentstoreaccess.Location{}) || bare.LogstackURL != "" || bare.Blueprint {
+		t.Errorf("nothing set: agent-store %q, logstack %q, blueprint %v", bare.AgentStore, bare.LogstackURL, bare.Blueprint)
 	}
 	withLibraryReads, err := newSettingsRegistry(servicesettings.MapEnvironment(map[string]string{
 		"AGENT_STORE_PATH": "/tmp/agents.db",
@@ -133,9 +134,9 @@ func TestTheSettingsGiveTheServerTheSameValuesItAlwaysRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	var fromLibraryReads server.Config
-	applySettings(&fromLibraryReads, withLibraryReads)
-	if fromLibraryReads.AgentStorePath != "/tmp/agents.db" || fromLibraryReads.LogstackURL != "http://localhost:8088" || !fromLibraryReads.Blueprint {
-		t.Errorf("set: agent-store %q, logstack %q, blueprint %v", fromLibraryReads.AgentStorePath, fromLibraryReads.LogstackURL, fromLibraryReads.Blueprint)
+	applySettings(&fromLibraryReads, withLibraryReads, nil)
+	if fromLibraryReads.AgentStore != (agentstoreaccess.Location{DatabasePath: "/tmp/agents.db"}) || fromLibraryReads.LogstackURL != "http://localhost:8088" || !fromLibraryReads.Blueprint {
+		t.Errorf("set: agent-store %q, logstack %q, blueprint %v", fromLibraryReads.AgentStore, fromLibraryReads.LogstackURL, fromLibraryReads.Blueprint)
 	}
 
 	// The tool connections the tools package used to read itself. Unset, they
@@ -154,7 +155,7 @@ func TestTheSettingsGiveTheServerTheSameValuesItAlwaysRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	var fromToolConnections server.Config
-	applySettings(&fromToolConnections, withToolConnections)
+	applySettings(&fromToolConnections, withToolConnections, nil)
 	wantToolConnections := toolstoretools.OutsideServiceConnections{
 		Pinchtab:    toolstoretools.PinchtabConnection{BaseURL: "http://pinchtab:1", Token: "pinchtab-token"},
 		BraveAPIKey: "brave-key",
@@ -195,7 +196,7 @@ func TestTheBlueprintSwitchIsOnForTrueOffForFalseAndRefusesAnythingElse(t *testi
 			continue
 		}
 		var cfg server.Config
-		applySettings(&cfg, registry)
+		applySettings(&cfg, registry, nil)
 		if cfg.Blueprint != want {
 			t.Errorf("INBER_BLUEPRINT=%q gave blueprint %v, want %v", value, cfg.Blueprint, want)
 		}

@@ -4,6 +4,7 @@ import (
 	"log"
 	"sync"
 
+	"github.com/kayushkin/inber/internal/modelstoreaccess"
 	modelstore "github.com/kayushkin/model-store"
 )
 
@@ -74,7 +75,7 @@ var unresolvedModelReported sync.Map
 // told, so a 128,000-token model told it had 200,000 is never pruned before the
 // API rejects the turn. The window is bounded by what inber's client for that
 // provider can request — see requestableContextWindow.
-func GetModelInfo(modelID string, store *modelstore.Store) ModelInfo {
+func GetModelInfo(modelID string, store modelstoreaccess.Catalog) ModelInfo {
 	if store == nil {
 		return unknownModelInfo(modelID)
 	}

@@ -2,11 +2,13 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
 	agentstore "github.com/kayushkin/agent-store"
 	"github.com/kayushkin/inber/agent/registry"
+	"github.com/kayushkin/inber/internal/agentstoreaccess"
 	"github.com/kayushkin/inber/logger"
 )
 
@@ -62,28 +64,22 @@ func (g *Server) handleAgentConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 func (g *Server) handleAgentConfigGet(w http.ResponseWriter) {
-	agents, err := g.agentStore.ListAgentsExpanded()
+	agents, err := g.agentStore.ListAgents()
 	if err != nil {
 		jsonError(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
+	// Every agent with an inber harness row that is not shelved, by slug.
 	var entries []agentConfigEntry
 	for _, a := range agents {
-		if a.Harness != "inber" {
-			continue
-		}
-		// Get full harness config for limits
-		aos, err := g.agentStore.GetAgentBySlug(a.Slug)
+		harnessConfigs, err := g.agentStore.AgentHarnesses(a.Slug)
 		if err != nil {
-			continue
-		}
-		harnessConfigs, err := g.agentStore.GetAgentHarnesses(aos.ID)
-		if err != nil {
-			continue
+			jsonError(w, err.Error(), http.StatusInternalServerError)
+			return
 		}
 		for _, ah := range harnessConfigs {
-			if ah.HarnessID != "inber" {
+			if ah.HarnessID != "inber" || ah.Shelved {
 				continue
 			}
 			entries = append(entries, agentConfigEntry{
@@ -116,13 +112,11 @@ func (g *Server) handleAgentConfigPatch(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	agent, err := g.agentStore.GetAgentBySlug(patch.Slug)
-	if err != nil {
+	harnessConfigs, err := g.agentStore.AgentHarnesses(patch.Slug)
+	if errors.Is(err, agentstoreaccess.ErrAgentNotFound) {
 		jsonError(w, "agent not found: "+patch.Slug, http.StatusNotFound)
 		return
 	}
-
-	harnessConfigs, err := g.agentStore.GetAgentHarnesses(agent.ID)
 	if err != nil {
 		jsonError(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -161,7 +155,7 @@ func (g *Server) handleAgentConfigPatch(w http.ResponseWriter, r *http.Request) 
 	}
 	ah.UpdatedAt = time.Now().Unix()
 
-	if err := g.agentStore.UpsertAgentHarness(ah); err != nil {
+	if err := g.agentStore.UpsertAgentHarness(patch.Slug, *ah); err != nil {
 		jsonError(w, "update failed: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -174,7 +168,7 @@ func (g *Server) handleAgentConfigPatch(w http.ResponseWriter, r *http.Request) 
 
 // reloadRegistry refreshes the agent config from agent-store.
 func (g *Server) reloadRegistry() {
-	cfg, err := registry.LoadFromAgentStore(g.config.AgentStorePath)
+	cfg, err := registry.LoadFromAgentStore(g.config.AgentStore)
 	if err != nil {
 		logger.WithComponent("server").Warn("failed to reload registry", map[string]interface{}{"error": err})
 		return

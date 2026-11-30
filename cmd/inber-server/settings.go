@@ -38,6 +38,9 @@ const (
 	settingOpenRouterKey  = "openrouter_api_key"
 
 	settingOpenAICodexSubscriptionAuthFile = "openai_codex_subscription_auth_file"
+
+	settingLLMBridgeURL       = "llm_bridge_url"
+	settingLLMBridgeTokenFile = "llm_bridge_token_file"
 )
 
 // defaultAuthStoreURL is where auth-store is asked for the Anthropic
@@ -97,6 +100,10 @@ func settingDefinitions() []servicesettings.Definition {
 			Description: "The Google credential sessions send with. Empty leaves them to aiauth's profiles."},
 		{Key: settingOpenRouterKey, EnvironmentVariable: "OPENROUTER_API_KEY", Kind: msg.ServiceSettingKindSecret, ValueType: msg.ServiceSettingValueTypeString,
 			Description: "The OpenRouter credential sessions send with. Empty leaves them to aiauth's profiles."},
+		{Key: settingLLMBridgeURL, EnvironmentVariable: "INBER_LLM_BRIDGE_URL", Kind: msg.ServiceSettingKindWiring, ValueType: msg.ServiceSettingValueTypeString,
+			Description: "llm-bridge-server's address. When set, agents and their statuses are read from its agent-store routes (/configs, /agents), models from its model-store routes (/models/api/), and the scheduler tool calls its /scheduler/ routes, all as the service principal in " + "INBER_LLM_BRIDGE_TOKEN_FILE" + "; agent_store_path, scheduler_url and scheduler_token must then be empty. Empty opens agent-store's and model-store's SQLite files directly and leaves the scheduler tool to scheduler_url."},
+		{Key: settingLLMBridgeTokenFile, EnvironmentVariable: "INBER_LLM_BRIDGE_TOKEN_FILE", Kind: msg.ServiceSettingKindPath, ValueType: msg.ServiceSettingValueTypeString,
+			Description: "A file holding the line LLM_BRIDGE_SERVICE_PRINCIPAL_TOKEN=<token>: the service principal inber-server calls llm-bridge-server as. Read once at start. Required when llm_bridge_url is set, and refused without it."},
 	}
 }
 

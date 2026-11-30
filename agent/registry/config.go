@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	agentstore "github.com/kayushkin/agent-store"
+	"github.com/kayushkin/inber/internal/agentstoreaccess"
 )
 
 // AgentConfig defines an agent's configuration
@@ -52,22 +52,18 @@ type RegistryConfig struct {
 	Tiers   *TiersConfig
 }
 
-// LoadFromAgentStore loads agent configs from the agent-store database at
-// dbPath; empty means agent-store's own default path. This is the only source
-// of truth for agent configuration. inber-server declares the path as
-// AGENT_STORE_PATH and hands it down.
-func LoadFromAgentStore(dbPath string) (*RegistryConfig, error) {
-	if dbPath == "" {
-		dbPath = agentstore.DefaultPath()
-	}
-
-	store, err := agentstore.Open(dbPath)
+// LoadFromAgentStore loads agent configs from agent-store at location: its
+// database, or llm-bridge-server's agent-store routes. This is the only source
+// of truth for agent configuration. inber-server builds the location from
+// AGENT_STORE_PATH and INBER_LLM_BRIDGE_URL and hands it down.
+func LoadFromAgentStore(location agentstoreaccess.Location) (*RegistryConfig, error) {
+	store, err := location.Open()
 	if err != nil {
-		return nil, fmt.Errorf("open agent-store at %s: %w", dbPath, err)
+		return nil, err
 	}
 	defer store.Close()
 
-	allConfigs, defaultSlug, err := store.GetAllAgentConfigs("inber")
+	allConfigs, defaultSlug, err := store.AllAgentConfigs("inber")
 	if err != nil {
 		return nil, fmt.Errorf("get all agent configs: %w", err)
 	}

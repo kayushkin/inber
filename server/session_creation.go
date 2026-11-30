@@ -177,7 +177,7 @@ func (g *Server) engineConfigFor(key, agentName, repoRoot string, workspaceRoots
 		Injections:          injections,
 		ExtraTools:          g.toolsForAgent(key, agentName),
 		ContextInjectors:    g.contextInjectorsFor(key, agentName),
-		AgentStorePath:      g.config.AgentStorePath,
+		AgentStore:          g.config.AgentStore,
 		LogstackURL:         g.config.LogstackURL,
 		InberServerURL:      g.config.InberServerURL,
 		ToolConnections:     g.config.ToolConnections,

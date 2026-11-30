@@ -6,8 +6,9 @@ import (
 	"github.com/kayushkin/inber/agent"
 	"github.com/kayushkin/inber/conversation"
 	"github.com/kayushkin/inber/guard"
+	"github.com/kayushkin/inber/internal/agentstoreaccess"
+	"github.com/kayushkin/inber/internal/modelstoreaccess"
 	sessionMod "github.com/kayushkin/inber/session"
-	modelstore "github.com/kayushkin/model-store"
 	toolstoretools "github.com/kayushkin/tool-store/tools"
 )
 
@@ -49,11 +50,11 @@ type EngineConfig struct {
 	Detach      bool   // one-off session, don't save to workspace
 
 	// Server integration
-	ModelStore       *modelstore.Store   // shared model store (nil = engine opens its own)
+	ModelStore       modelstoreaccess.Catalog   // shared model store (nil = engine opens its own)
 	ExtraTools       []agent.Tool        // additional tools injected by server
 	ContextInjectors []ContextInjector   // extra system prompt sections from server
 	Injections       <-chan string        // mid-run message injection channel
-	AgentStorePath   string               // agent-store database to load agents from ("" = agent-store's default)
+	AgentStore       agentstoreaccess.Location // where agents are loaded from: agent-store's database or llm-bridge
 	LogstackURL      string               // where session logs are also sent ("" = nowhere else)
 	InberServerURL   string               // inber server whose /api/agents the spawn tool reads ("" = names are not checked)
 	ToolConnections  toolstoretools.OutsideServiceConnections // where the browser, web search and scheduler tools reach their services

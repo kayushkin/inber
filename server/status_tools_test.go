@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	agentstore "github.com/kayushkin/agent-store"
+	"github.com/kayushkin/inber/internal/agentstoreaccess"
 )
 
 // statusToolWithStore builds the agents_status tool over a real, empty
@@ -21,7 +22,7 @@ func statusToolWithStore(t *testing.T) (func(string) (string, error), *agentstor
 	}
 	t.Cleanup(func() { store.Close() })
 
-	run := (&Server{agentStore: store}).AgentsStatusTool().Run
+	run := (&Server{agentStore: agentstoreaccess.FromDatabase(store)}).AgentsStatusTool().Run
 	return func(raw string) (string, error) { return run(context.Background(), raw) }, store
 }
 

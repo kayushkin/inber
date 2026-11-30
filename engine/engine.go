@@ -45,11 +45,11 @@ import (
 	"github.com/kayushkin/inber/codeindex"
 	"github.com/kayushkin/inber/conversation"
 	"github.com/kayushkin/inber/guard"
+	"github.com/kayushkin/inber/internal/modelstoreaccess"
 	"github.com/kayushkin/inber/memory"
 	sessionMod "github.com/kayushkin/inber/session"
 	"github.com/kayushkin/inber/tools"
 	"github.com/kayushkin/inber/trace"
-	modelstore "github.com/kayushkin/model-store"
 	toolstoretools "github.com/kayushkin/tool-store/tools"
 )
 
@@ -124,7 +124,7 @@ type Engine struct {
 	workflowHooks       *WorkflowHooks
 	forgeHook           *forge.Hook
 	forgeDB             *forge.Forge
-	modelStore          *modelstore.Store
+	modelStore          modelstoreaccess.Catalog
 	ownsModelStore      bool
 	authStore           *aiauth.Store
 	modelClient         *agent.ModelClient

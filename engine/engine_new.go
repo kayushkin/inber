@@ -19,7 +19,9 @@ import (
 	"github.com/kayushkin/inber/agent"
 	"github.com/kayushkin/inber/agent/registry"
 	"github.com/kayushkin/inber/conversation"
+	"github.com/kayushkin/inber/internal/agentstoreaccess"
 	"github.com/kayushkin/inber/internal/fsutil"
+	"github.com/kayushkin/inber/internal/modelstoreaccess"
 	"github.com/kayushkin/inber/memory"
 	sessionMod "github.com/kayushkin/inber/session"
 	modelstore "github.com/kayushkin/model-store"
@@ -58,15 +60,14 @@ func initializeConfigs(cfg EngineConfig) (conversation.StashConfig, conversation
 	return stashCfg, extractCfg
 }
 
-// loadAgentConfig loads agent configuration from the agent-store database at
-// agentStorePath ("" = agent-store's default).
-func loadAgentConfig(agentStorePath, agentName string, commandName string, modelExplicitlySet bool) (string, string, *registry.AgentConfig, error) {
+// loadAgentConfig loads agent configuration from agent-store at agentStore.
+func loadAgentConfig(agentStore agentstoreaccess.Location, agentName string, commandName string, modelExplicitlySet bool) (string, string, *registry.AgentConfig, error) {
 	var identityText string
 	var resolvedAgentName string
 	var agentConfig *registry.AgentConfig
 
 	// Load from agent-store (the only source of truth)
-	registryCfg, err := registry.LoadFromAgentStore(agentStorePath)
+	registryCfg, err := registry.LoadFromAgentStore(agentStore)
 	if err != nil || registryCfg == nil {
 		return "", "", nil, fmt.Errorf("failed to load agent config from agent-store: %v", err)
 	}
@@ -241,7 +242,7 @@ func setupSession(repoRoot, agentName, commandName string, newSession, detach bo
 }
 
 // setupModelStore initializes or uses the provided model store.
-func setupModelStore(providedStore *modelstore.Store) (*modelstore.Store, error) {
+func setupModelStore(providedStore modelstoreaccess.Catalog) (modelstoreaccess.Catalog, error) {
 	// Use shared model-store if provided, otherwise open our own
 	if providedStore != nil {
 		return providedStore, nil
@@ -271,7 +272,7 @@ func setupAuthStore() *aiauth.Store {
 
 // createModelClient creates the appropriate model client for the given model,
 // with the configured key for its provider or else aiauth's.
-func createModelClient(model string, store *modelstore.Store, auth *aiauth.Store, keys agent.ProviderCredentials) (*agent.ModelClient, string, *anthropic.Client, error) {
+func createModelClient(model string, store modelstoreaccess.Catalog, auth *aiauth.Store, keys agent.ProviderCredentials) (*agent.ModelClient, string, *anthropic.Client, error) {
 	modelClient, err := agent.NewModelClient(model, store, auth, keys)
 	if err != nil {
 		return nil, "", nil, fmt.Errorf("failed to create model client: %w", err)
@@ -294,17 +295,17 @@ func createModelClient(model string, store *modelstore.Store, auth *aiauth.Store
 }
 
 // setupAgentRegistry creates agent registry if spawn tools are needed. It
-// loads agents from agentStorePath, sends its sessions' logs to logstackURL,
+// loads agents from agentStore, sends its sessions' logs to logstackURL,
 // and gives its agents browser and web search tools built with toolConnections.
 //
 // extraTools is the caller's injected set. It is a gate input and not just a
 // merge input: see needsAgentRegistry.
-func setupAgentRegistry(agentConfig *registry.AgentConfig, extraTools []agent.Tool, client *anthropic.Client, repoRoot string, modelClient *agent.ModelClient, modelStore *modelstore.Store, memStore memory.MemoryStore, agentStorePath, logstackURL, inberServerURL string, toolConnections toolstoretools.OutsideServiceConnections) (*registry.Registry, error) {
+func setupAgentRegistry(agentConfig *registry.AgentConfig, extraTools []agent.Tool, client *anthropic.Client, repoRoot string, modelClient *agent.ModelClient, modelStore modelstoreaccess.Catalog, memStore memory.MemoryStore, agentStore agentstoreaccess.Location, logstackURL, inberServerURL string, toolConnections toolstoretools.OutsideServiceConnections) (*registry.Registry, error) {
 	if !needsAgentRegistry(agentConfig, extraTools) {
 		return nil, nil
 	}
 
-	reg, err := registry.New(client, filepath.Join(repoRoot, "logs"), agentStorePath, logstackURL, inberServerURL, toolConnections)
+	reg, err := registry.New(client, filepath.Join(repoRoot, "logs"), agentStore, logstackURL, inberServerURL, toolConnections)
 	if err != nil {
 		Log.Warn("failed to create agent registry: %v", err)
 		return nil, err
@@ -515,7 +516,7 @@ func setupMemoryProfiling(enabled bool, logPath string) (*MemoryProfiler, error)
 
 // initAgent loads agent identity from registry and resolves the model.
 func (e *Engine) initAgent(cfg EngineConfig) error {
-	agentName, identityText, agentConfig, err := loadAgentConfig(cfg.AgentStorePath, cfg.AgentName, cfg.CommandName, cfg.ModelExplicitlySet)
+	agentName, identityText, agentConfig, err := loadAgentConfig(cfg.AgentStore, cfg.AgentName, cfg.CommandName, cfg.ModelExplicitlySet)
 	if err != nil {
 		return err
 	}
@@ -617,7 +618,7 @@ func (e *Engine) initWorkflow(cfg EngineConfig) {
 		e.forgeHook = forgeHook
 	}
 
-	agentRegistry, err := setupAgentRegistry(e.AgentConfig, cfg.ExtraTools, e.Client, e.repoRoot, e.modelClient, e.modelStore, e.MemStore, cfg.AgentStorePath, cfg.LogstackURL, cfg.InberServerURL, cfg.ToolConnections)
+	agentRegistry, err := setupAgentRegistry(e.AgentConfig, cfg.ExtraTools, e.Client, e.repoRoot, e.modelClient, e.modelStore, e.MemStore, cfg.AgentStore, cfg.LogstackURL, cfg.InberServerURL, cfg.ToolConnections)
 	if err == nil {
 		e.agentRegistry = agentRegistry
 	}

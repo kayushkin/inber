@@ -14,7 +14,7 @@ import (
 
 	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/kayushkin/inber/agent"
-	modelstore "github.com/kayushkin/model-store"
+	"github.com/kayushkin/inber/internal/modelstoreaccess"
 )
 
 // Entry is a single log line in the session JSONL file.
@@ -71,7 +71,7 @@ type Session struct {
 	totalCacheRead   int
 	totalCacheWrite  int
 	store            Store           // session tracking store (nil if unavailable)
-	modelStore       *modelstore.Store // model store for cost calculation (nil if unavailable)
+	modelStore       modelstoreaccess.Catalog // model store for cost calculation (nil if unavailable)
 	truncateCfg      TruncateConfig  // truncation config for tool results
 	logstack         *LogstackAdapter // optional logstack adapter for centralized logging
 	prevMessageCount int             // tracks message count for prompt breakdown diffs
@@ -97,7 +97,7 @@ func shortID() string {
 // modelStore provides model cost information (can be nil).
 // logstackURL is where the session's entries are also sent; empty sends them
 // nowhere else. inber-server declares it as LOGSTACK_URL.
-func New(logsDir, model, agentName, parentID string, modelStore *modelstore.Store, logstackURL string) (*Session, error) {
+func New(logsDir, model, agentName, parentID string, modelStore modelstoreaccess.Catalog, logstackURL string) (*Session, error) {
 	// Create agent-specific subdirectory
 	agentDir := logsDir
 	if agentName != "" {

@@ -5,6 +5,7 @@ import (
 	"log"
 	"strings"
 
+	"github.com/kayushkin/inber/internal/modelstoreaccess"
 	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
 	"github.com/kayushkin/aiauth"
@@ -63,7 +64,7 @@ func (keys ProviderCredentials) ForProvider(provider string) string {
 // profiles on disk, and inber-server used to put the auth-store credential in
 // ANTHROPIC_API_KEY for it to find. Asking aiauth first would hand the server
 // whichever old profile is on disk instead.
-func NewModelClient(modelIDOrAlias string, ms *modelstore.Store, auth *aiauth.Store, keys ProviderCredentials) (*ModelClient, error) {
+func NewModelClient(modelIDOrAlias string, ms modelstoreaccess.Catalog, auth *aiauth.Store, keys ProviderCredentials) (*ModelClient, error) {
 	// Resolve model metadata
 	var model *modelstore.Model
 	if ms != nil {

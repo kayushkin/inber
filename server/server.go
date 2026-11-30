@@ -13,13 +13,13 @@ import (
 	"sync"
 	"time"
 
-	agentstore "github.com/kayushkin/agent-store"
 	"github.com/kayushkin/forge"
 	"github.com/kayushkin/inber/bus"
+	"github.com/kayushkin/inber/internal/agentstoreaccess"
+	"github.com/kayushkin/inber/internal/modelstoreaccess"
 	"github.com/kayushkin/inber/internal/textutil"
 	"github.com/kayushkin/inber/logger"
 	sessionMod "github.com/kayushkin/inber/session"
-	modelstore "github.com/kayushkin/model-store"
 )
 
 // Config and AgentConfig types moved to config.go
@@ -42,12 +42,12 @@ type Server struct {
 	// spawn, fork or detached run; see releaseSessionKeyReservation.
 	pendingSessionKeys sync.Map // sessionKey → struct{}
 	queue              *Queue
-	store              *Store          // session/request persistence
-	events             *EventPublisher // bus event publisher (nil = disabled)
-	bus                *bus.Client     // bus subscription client (nil = API-only mode)
-	busManager         *BusManager     // bus message handling
-	modelStore         *modelstore.Store
-	agentStore         *agentstore.Store
+	store              *Store                      // session/request persistence
+	events             *EventPublisher             // bus event publisher (nil = disabled)
+	bus                *bus.Client                 // bus subscription client (nil = API-only mode)
+	busManager         *BusManager                 // bus message handling
+	modelStore         modelstoreaccess.Catalog    // nil when model-store would not open
+	agentStore         agentstoreaccess.Store      // nil when agent-store would not open
 	forgeDB            WorkspaceManager            // workspace management
 	workspaces         map[string]*forge.Workspace // active workspaces by ID
 	mu                 sync.RWMutex
@@ -104,10 +104,11 @@ func New(cfg Config) (*Server, error) {
 	os.MkdirAll(cfg.DataDir, 0755)
 
 	// Open shared model store.
-	ms, err := modelstore.Open("")
+	ms, err := cfg.ModelStore.Open()
 	if err != nil {
 		logger.WithComponent("server").Warn("model store unavailable", map[string]interface{}{
-			"error": err,
+			"error":    err,
+			"location": cfg.ModelStore.String(),
 		})
 	}
 	// Credential management is handled by aiauth — model-store is metadata only.
@@ -147,10 +148,11 @@ func New(cfg Config) (*Server, error) {
 	forgeDB := openWorkspaceManager(filepath.Join(home, ".config", "forge", "forge.db"))
 
 	// Open agent-store for status queries.
-	var as *agentstore.Store
-	if a, err := agentstore.Open(cfg.AgentStorePath); err != nil {
+	var as agentstoreaccess.Store
+	if a, err := cfg.AgentStore.Open(); err != nil {
 		logger.WithComponent("server").Warn("agent-store unavailable", map[string]interface{}{
-			"error": err,
+			"error":    err,
+			"location": cfg.AgentStore.String(),
 		})
 	} else {
 		as = a

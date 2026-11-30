@@ -9,7 +9,8 @@ import (
 	"strings"
 	"time"
 
-	modelstore "github.com/kayushkin/model-store"
+
+	"github.com/kayushkin/inber/internal/modelstoreaccess"
 )
 
 // ReconstructTimelineFromJSONL reads a session.jsonl file and reconstructs the timeline.
@@ -18,7 +19,7 @@ import (
 // id into the prices it was billed at; with a nil store every turn in the
 // rebuilt timeline reads at the unknown-model flat rate whatever it actually
 // cost.
-func ReconstructTimelineFromJSONL(logFilePath string, store *modelstore.Store) ([]TimelineEvent, time.Time, error) {
+func ReconstructTimelineFromJSONL(logFilePath string, store modelstoreaccess.Catalog) ([]TimelineEvent, time.Time, error) {
 	file, err := os.Open(logFilePath)
 	if err != nil {
 		return nil, time.Time{}, fmt.Errorf("open log file: %w", err)
@@ -160,7 +161,7 @@ func ReconstructTimelineFromJSONL(logFilePath string, store *modelstore.Store) (
 }
 
 // ReadTimelineFromJSONL reads a session.jsonl file and generates a timeline markdown.
-func ReadTimelineFromJSONL(logsDir, sessionID string, store *modelstore.Store) (string, error) {
+func ReadTimelineFromJSONL(logsDir, sessionID string, store modelstoreaccess.Catalog) (string, error) {
 	// Find the session.jsonl file
 	logFile := findSessionJSONL(logsDir, sessionID)
 	if logFile == "" {

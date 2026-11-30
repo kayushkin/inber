@@ -9,6 +9,8 @@ import (
 
 	"github.com/kayushkin/inber/agent"
 	"github.com/kayushkin/inber/engine"
+	"github.com/kayushkin/inber/internal/agentstoreaccess"
+	"github.com/kayushkin/inber/internal/modelstoreaccess"
 	toolstoretools "github.com/kayushkin/tool-store/tools"
 )
 
@@ -49,10 +51,16 @@ type Config struct {
 	// "anthropic-key".
 	RequireChecks []string `json:"require_checks,omitempty"`
 
-	// AgentStorePath is the agent-store database agents are loaded from, and
-	// the one status queries read. Empty means agent-store's default path. The
-	// command sets it from AGENT_STORE_PATH; a config file cannot.
-	AgentStorePath string `json:"-"`
+	// AgentStore is where agents are loaded from and status queries read: the
+	// agent-store database (AGENT_STORE_PATH, empty for agent-store's default
+	// path) or, when INBER_LLM_BRIDGE_URL is set, llm-bridge-server's
+	// agent-store routes. The command sets it; a config file cannot.
+	AgentStore agentstoreaccess.Location `json:"-"`
+
+	// ModelStore is where models, prices and health are read: model-store's
+	// database or, when INBER_LLM_BRIDGE_URL is set, llm-bridge-server's
+	// model-store routes. The command sets it; a config file cannot.
+	ModelStore modelstoreaccess.Location `json:"-"`
 
 	// LogstackURL is where every session's log is also sent. Empty sends it
 	// nowhere else. The command sets it from LOGSTACK_URL.

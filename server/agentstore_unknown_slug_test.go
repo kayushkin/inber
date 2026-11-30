@@ -33,6 +33,7 @@ import (
 	"time"
 
 	agentstore "github.com/kayushkin/agent-store"
+	"github.com/kayushkin/inber/internal/agentstoreaccess"
 )
 
 // emptyAgentStore is a real agent-store on a throwaway file. Every slug asked of
@@ -59,7 +60,7 @@ func emptyAgentStore(t *testing.T) *agentstore.Store {
 //   - typed sentinel (replace)   -> "get status: agent not found: ..."
 //   - typed sentinel (wrap)      -> "...: sql: no rows in result set" appended
 func TestUnknownSlugReachesTheModelAsTheRawDriverSentinel(t *testing.T) {
-	g := &Server{agentStore: emptyAgentStore(t)}
+	g := &Server{agentStore: agentstoreaccess.FromDatabase(emptyAgentStore(t))}
 
 	out, err := g.AgentsStatusTool().Run(context.Background(), `{"agent_slug":"no-such-agent"}`)
 	if err == nil {
@@ -86,7 +87,7 @@ func TestKnownAgentWithNoStatusIsNotAnErrorAtTheStatusTool(t *testing.T) {
 	if err := st.UpsertAgent(&agentstore.Agent{Slug: "known", DisplayName: "Known", Enabled: true}); err != nil {
 		t.Fatalf("seed agent: %v", err)
 	}
-	g := &Server{agentStore: st}
+	g := &Server{agentStore: agentstoreaccess.FromDatabase(st)}
 
 	out, err := g.AgentsStatusTool().Run(context.Background(), `{"agent_slug":"known"}`)
 	if err != nil {
@@ -110,7 +111,7 @@ func TestKnownAgentWithNoStatusIsNotAnErrorAtTheStatusTool(t *testing.T) {
 // GetStatus dereferences the nil agent inside the swallowing if-statement.
 func TestUnknownSlugIsSwallowedByTheSpawnBusyCheck(t *testing.T) {
 	g := &Server{
-		agentStore: emptyAgentStore(t),
+		agentStore: agentstoreaccess.FromDatabase(emptyAgentStore(t)),
 		config:     Config{MaxSpawnDepth: 4, MaxChildrenPerAgent: 4},
 	}
 	g.sessions.Store("parent-key", &Session{
@@ -150,7 +151,7 @@ func TestUnknownSlugIsSwallowedByTheSpawnBusyCheck(t *testing.T) {
 // The guard turns ANY error into 404 "agent not found", so a missing agent and a
 // broken store are one response. Pinned as-is.
 func TestUnknownSlugIsA404FromTheAgentConfigPatchHandler(t *testing.T) {
-	g := &Server{agentStore: emptyAgentStore(t)}
+	g := &Server{agentStore: agentstoreaccess.FromDatabase(emptyAgentStore(t))}
 
 	body, err := json.Marshal(agentConfigPatch{Slug: "no-such-agent"})
 	if err != nil {
@@ -171,25 +172,13 @@ func TestUnknownSlugIsA404FromTheAgentConfigPatchHandler(t *testing.T) {
 	}
 }
 
-// Site C -- server/api_agent_config.go:77 -- is deliberately NOT pinned here,
-// and this test records why, so the next reader does not read its absence as an
-// oversight.
-//
-// That site's `if err != nil { continue }` guards a GetAgentBySlug call whose
-// slug came out of ListAgentsExpanded three lines above, and that query JOINs
-// the agents table. So the slug always names a row that exists: the error path
-// is reachable only if the agent is deleted BETWEEN the two calls, which is a
-// race no in-process test can stage without a seam that does not exist.
-//
-// The consequence worth writing down: site C does not change under any of the
-// three candidate shapes, because all three differ only for an UNKNOWN slug and
-// this site never passes one. It is unpinned because it is unreachable, not
-// because it is safe -- if a future change lets ListAgentsExpanded return a slug
-// GetAgentBySlug cannot resolve, this floor is void and the site needs a pin.
-//
-// The test below pins what the listing actually does on a freshly-migrated
-// store, which is not what it was written to do -- see the ⛔ below.
-func TestAgentConfigListingIsBrokenOnAFreshlyMigratedStore(t *testing.T) {
+// Site C's listing used to go through agent-store's ListAgentsExpanded, which
+// selects harness.emoji, a column agent-store's migrate() never creates; so on a
+// database built by Open() alone the listing was a 500 (the live agents.db has
+// the column, added by hand). The listing now reads ListAgents and each agent's
+// harness rows, which the bridge also serves, so a fresh store lists its
+// agents: this is the assertion the earlier pin said to make once that changed.
+func TestAgentConfigListingListsTheInberAgentsOnAFreshlyMigratedStore(t *testing.T) {
 	st := emptyAgentStore(t)
 	if err := st.UpsertHarness(&agentstore.Harness{ID: "inber", DisplayName: "inber"}); err != nil {
 		t.Fatalf("seed harness row: %v", err)
@@ -203,34 +192,20 @@ func TestAgentConfigListingIsBrokenOnAFreshlyMigratedStore(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed harness binding: %v", err)
 	}
-	g := &Server{agentStore: st}
+	g := &Server{agentStore: agentstoreaccess.FromDatabase(st)}
 
 	rec := httptest.NewRecorder()
 	g.handleAgentConfigGet(rec)
 
-	// ⛔ This pins a DEFECT, found while writing this file and measured against a
-	// fresh store rather than inferred: agent-store's migrate() never creates
-	// harness.emoji, but ListAgentsExpanded selects COALESCE(o.emoji, ''). So on
-	// any database built by Open() alone the listing is a 500, and site C at
-	// server/api_agent_config.go:77 is never even reached.
-	//
-	// It does not reproduce against the live ~/.config/agent-store/agents.db,
-	// which HAS the column -- somebody added it by hand. That is the whole
-	// finding: the schema on disk and the schema the code migrates to have
-	// drifted, and only a fresh deployment can tell.
-	//
-	// When the missing ALTER lands in agent-store, this test reddens. That is
-	// correct and expected: replace it with the listing assertion this test was
-	// originally written to make -- one entry, slug "known" -- which is in the
-	// card's write-up.
-	if rec.Code != http.StatusInternalServerError {
-		t.Errorf("expected the o.emoji schema drift to make this a 500, got %d (%q).\n"+
-			"If agent-store now migrates harness.emoji, this test has served its purpose:\n"+
-			"assert the real listing instead -- 200 with one entry, slug \"known\".",
-			rec.Code, rec.Body.String())
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/agents/config on a fresh store: %d (%q)", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "o.emoji") {
-		t.Errorf("the 500 is no longer the emoji column drift: %q", rec.Body.String())
+	var entries []agentConfigEntry
+	if err := json.Unmarshal(rec.Body.Bytes(), &entries); err != nil {
+		t.Fatalf("decode listing: %v", err)
+	}
+	if len(entries) != 1 || entries[0].Slug != "known" || entries[0].DisplayName != "Known" {
+		t.Errorf("listing = %+v, want one entry, slug \"known\"", entries)
 	}
 }
 
