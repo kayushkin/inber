@@ -219,3 +219,52 @@ func TestTheUnknownSlugFixtureIsGenuinelyEmpty(t *testing.T) {
 			"would then be asserting against a store that is not empty")
 	}
 }
+
+// The listing as the live agent-store shapes it on 2026-11-30: one agent has an
+// openclaw row with a NULL model_primary, which agent-store's harness scan
+// cannot read, and one agent's inber row is shelved. The listing has always
+// left the unreadable agent out and kept the rest, and the shelved one out; an
+// agent with no inber row is never asked about, so its rows cannot break it.
+func TestAgentConfigListingKeepsTheReadableAgentsWhenOneAgentsRowsCannotBeRead(t *testing.T) {
+	st := emptyAgentStore(t)
+	for _, harness := range []string{"inber", "openclaw"} {
+		if err := st.UpsertHarness(&agentstore.Harness{ID: harness, DisplayName: harness}); err != nil {
+			t.Fatalf("seed harness %s: %v", harness, err)
+		}
+	}
+	bind := func(slug string, rows ...agentstore.AgentHarness) *agentstore.Agent {
+		a := &agentstore.Agent{Slug: slug, DisplayName: strings.ToUpper(slug), Enabled: true}
+		if err := st.UpsertAgent(a); err != nil {
+			t.Fatalf("seed agent %s: %v", slug, err)
+		}
+		for _, row := range rows {
+			row.AgentID = a.ID
+			if err := st.UpsertAgentHarness(&row); err != nil {
+				t.Fatalf("seed %s on %s: %v", slug, row.HarnessID, err)
+			}
+		}
+		return a
+	}
+	bind("readable", agentstore.AgentHarness{HarnessID: "inber", ModelPrimary: "m", MaxTurns: 7, Enabled: true})
+	unreadable := bind("unreadable", agentstore.AgentHarness{HarnessID: "inber", ModelPrimary: "m", Enabled: true}, agentstore.AgentHarness{HarnessID: "openclaw"})
+	bind("shelved", agentstore.AgentHarness{HarnessID: "inber", ModelPrimary: "m", Shelved: true})
+	elsewhere := bind("elsewhere", agentstore.AgentHarness{HarnessID: "openclaw"})
+	for _, agentID := range []int64{unreadable.ID, elsewhere.ID} {
+		if _, err := st.DB().Exec(`UPDATE agent_harness SET model_primary = NULL WHERE agent_id = ? AND harness_id = 'openclaw'`, agentID); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	rec := httptest.NewRecorder()
+	(&Server{agentStore: agentstoreaccess.FromDatabase(st)}).handleAgentConfigGet(rec)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("listing: %d (%q)", rec.Code, rec.Body.String())
+	}
+	var entries []agentConfigEntry
+	if err := json.Unmarshal(rec.Body.Bytes(), &entries); err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Slug != "readable" || entries[0].DisplayName != "READABLE" || entries[0].MaxTurns != 7 || !entries[0].Enabled {
+		t.Errorf("listing = %+v, want only the readable agent", entries)
+	}
+}

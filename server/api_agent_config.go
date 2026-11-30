@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"sort"
 	"time"
 
 	agentstore "github.com/kayushkin/agent-store"
@@ -64,28 +65,42 @@ func (g *Server) handleAgentConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 func (g *Server) handleAgentConfigGet(w http.ResponseWriter) {
-	agents, err := g.agentStore.ListAgents()
+	configs, _, err := g.agentStore.AllAgentConfigs("inber")
 	if err != nil {
 		jsonError(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	slugs := make([]string, 0, len(configs))
+	for _, config := range configs {
+		if !config.Shelved {
+			slugs = append(slugs, config.Slug)
+		}
+	}
+	sort.Strings(slugs)
 
-	// Every agent with an inber harness row that is not shelved, by slug.
+	// Every agent with an inber harness row that is not shelved, by slug, with
+	// that row's limits.
 	var entries []agentConfigEntry
-	for _, a := range agents {
-		harnessConfigs, err := g.agentStore.AgentHarnesses(a.Slug)
+	for _, slug := range slugs {
+		harnessConfigs, err := g.agentStore.AgentHarnesses(slug)
 		if err != nil {
-			jsonError(w, err.Error(), http.StatusInternalServerError)
-			return
+			// Left out, as the listing always has: one agent whose rows cannot
+			// be read (a NULL in another harness's row, say) must not hide the
+			// rest. Said out loud, so it is not a silent gap.
+			logger.WithComponent("server").Warn("agent config listing leaves out an agent whose harness rows cannot be read", map[string]interface{}{
+				"agent": slug,
+				"error": err,
+			})
+			continue
 		}
 		for _, ah := range harnessConfigs {
 			if ah.HarnessID != "inber" || ah.Shelved {
 				continue
 			}
 			entries = append(entries, agentConfigEntry{
-				Slug:            a.Slug,
-				DisplayName:     a.DisplayName,
-				Emoji:           a.Emoji,
+				Slug:            slug,
+				DisplayName:     displayNameOf(configs, slug),
+				Emoji:           emojiOf(configs, slug),
 				Model:           ah.ModelPrimary,
 				MaxTurns:        ah.MaxTurns,
 				MaxInputTokens:  ah.MaxInputTokens,
@@ -99,6 +114,24 @@ func (g *Server) handleAgentConfigGet(w http.ResponseWriter) {
 	}
 
 	jsonResponse(w, entries)
+}
+
+func displayNameOf(configs []agentstore.FullAgentConfig, slug string) string {
+	for _, config := range configs {
+		if config.Slug == slug {
+			return config.DisplayName
+		}
+	}
+	return ""
+}
+
+func emojiOf(configs []agentstore.FullAgentConfig, slug string) string {
+	for _, config := range configs {
+		if config.Slug == slug {
+			return config.Emoji
+		}
+	}
+	return ""
 }
 
 func (g *Server) handleAgentConfigPatch(w http.ResponseWriter, r *http.Request) {
