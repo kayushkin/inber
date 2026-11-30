@@ -1267,3 +1267,40 @@ inber refuses the whole session and names the server (`server/session_mcp.go:49-
 which is its fail-loud choice. #67051 (agent id from a `name` field), #66923 and #66915 (MCP
 sign-in state, MCP SDK out of startup), #67018, #66867, #67026, #67023, #66954 (MCP tests,
 machine links, workerd): no counterpart.
+
+## 2026-11-29: some models send no headers for almost five minutes, and inber's second route allows two
+
+[#67243](https://github.com/anomalyco/opencode/pull/67243) raises opencode's wait for response
+headers from 5 to 10 minutes for the Gemini and DeepSeek model families, on any provider that
+serves them. Its measurements: a Gemini model at medium thinking sent no headers for 285.7 s on
+a large tool call on Vertex, and for 279 to 288 s on AI Studio; DeepSeek holds a queued request
+open for up to 10 minutes before it starts; the OpenAI and Anthropic SDKs both default to 10
+minutes. opencode's wait between stream chunks stays at 15 minutes and it sets no limit on the
+whole request.
+
+inber sends google, openrouter, ollama and unnamed providers through one client built with
+`http.Client{Timeout: 120 * time.Second}` (`agent/openai.go:44-45`; routed at
+`agent/clients.go:143-150`), and OpenAI's Responses route through the same constructor
+(`agent/clients.go:140`). That number bounds the whole request, and this route does not stream
+(`engine/turn_openai.go:149`), so the headers arrive only when the reply is complete. The Gemini
+call opencode measured would be cut at 120 s on inber, on every try.
+
+- **What inber should consider:** this is open todo `69f05f89-f755-4772-88fc-472d333ea1f9` (the
+  120 s is a whole-request limit, and the per-model timeout inber computes is discarded at
+  `engine/turn_execute.go:18`). The todo had cline's Ollama cold start as its one outside
+  number; these are three more, and they are appended there. They bear on its choice: the
+  5-minute ceiling of inber's own computed timeout (`engine/failover.go:81-92`) is under what
+  opencode now allows these two families for headers alone. No new todo.
+
+**Screened, nothing new to inber:** [#67091](https://github.com/anomalyco/opencode/pull/67091) (a
+whole-file write now takes the lock an edit takes, so the preview a user approved cannot go
+stale): inber runs the tool calls of one reply in order (`agent/agent_run.go:434`), shows no
+preview to approve, and its file tools belong to tool-store.
+[#67223](https://github.com/anomalyco/opencode/pull/67223) (a hook that replaced a tool error
+with a plain object crashed the call): inber's hooks are typed Go functions that return a string
+(`agent/agent.go:224-232`). [#67075](https://github.com/anomalyco/opencode/pull/67075) (a script
+that stops on a tool error names the failed call and says the earlier calls ran): inber's `then`
+chain already reports which half ran and which did not (`agent/chain.go:268-277`, `:484-530`).
+#67135 (a regenerated title is told the current one), #67194 (one memory folder for all
+projects), #67053 (gzip to opencode's own gateway), #67038, #67164, #67211, #67202, #67039
+(remote instruction files, pooled MCP streams, sandbox, workerd, remote shells): no counterpart.

@@ -926,3 +926,54 @@ stream's burst filled a shared relay queue), #64527, #64422; dexto #1400, #1395,
 #1380: no counterpart in inber. Claude Code: `mods/` updates only, no release since 2.1.332.
 cline, goose, gemini-cli, aider: nothing but notices and dependencies since the last run. No
 new todo this run, and none held back.
+
+## 28. A true label on who wrote a message gets a model halfway; inber's label is false ([2611.35886](https://arxiv.org/abs/2611.35886))
+
+26 November. SudoBench is 135 paired scenarios in three families (confused deputy, and two kinds
+of indirect injection). Each pair is one request that must be carried out in one half and
+refused in the other, and one runtime field differs between the halves. Ten models were run.
+Given the instruction as plain text, they carried out both halves of 55% of pairs and passed
+5.8%. Given a source label on each tool result and a list of what the user may do, they passed
+49%, and still refused 37% of the requests they should have carried out. A check that blocked
+every unauthorized call raised the pass rate only to 63%, because a block cannot make a model do
+the authorized half. Read from the abstract.
+
+- **What inber should consider:** inber is below the paper's weakest condition on three routes,
+  because its label is wrong and not just missing. A message that arrives mid-turn is wrapped
+  as "[New message from user while you were working]" whoever wrote it
+  (`agent/agent.go:551`), and the writers include a sub-agent and another agent's `steer_agent`
+  call. Queued messages are joined ahead of the operator's next prompt with no label
+  (`server/session.go:159`). A finished child's raw reply starts a user turn in an idle parent
+  (`server/spawn_delivery.go:54-60`, `:143`). All three lines were read again today. This is
+  open todo `ceedbf75-fe23-43a2-aa2f-5fb90a5f67cd`, and the numbers are appended there, since
+  they price two of the choices it leaves open: a true label is worth about 43 points and is
+  not enough alone, and labelled models refuse a third of the requests they should carry out,
+  which is the kind of cost that todo expects from moving a sub-agent's result out of the user
+  role. No new todo.
+
+**2026-11-29 run.** One paper written up, above. arXiv's newest listing was 26 November; twelve
+queries over 25 to 30 November returned 164 papers, 155 of them not yet in these files, and
+twelve abstracts were read. Screened, nothing to add: 2611.35727 (failed actions left in the
+context lowered success 1.9 to 3.8 points more than neutral text of the same length, on an
+8B model in ALFWorld; inber ages a failed result as it does any other,
+`conversation/manage_tool_pruning.go:30-64`, and entry 12 prices what removing it early would
+cost the cache), 2611.36644 (a compaction that chooses which images to keep; inber drops them
+by age and says how many, `conversation/manage_tool_pruning.go:42-44`), 2611.35443 (which
+stored conclusions to repair when a source fact is corrected; an inber memory records the one
+it was compacted from, `OriginalID` in memory-store's `memory.go:14`, and not the facts a
+conclusion rests on), 2611.36552 and 2611.35948 (flaws across chains of MCP tools, and database MCP servers
+holding more authority than they use; inber asks about no MCP tool, open todo
+`d1e28770-ca5c-4736-b432-2ed5f41505ba`), 2611.36530, 2611.35250, 2611.33943, 2611.35765, 2611.36559,
+2611.35510 (kernel-level containment, a find-the-bugs benchmark, a skills benchmark audit,
+training from deployment feedback, harness search, evaluation contracts). Two web searches for
+lab posts found none from November.
+
+Upstream the same day. opencode #67243 (Gemini and DeepSeek get 10 minutes to send headers,
+with the waits that were measured) is written up in `docs/comparisons/opencode.md`, 2026-11-29,
+against inber's 120 s whole-request limit; that is open todo
+`69f05f89-f755-4772-88fc-472d333ea1f9`, and the numbers are appended there. opencode #67091, #67223
+and #67075 were checked against inber code and are recorded as screened in the same section.
+codex #64651 (read a thread's metadata without its history), #64653 and the TUI changes; Claude
+Code (`mods/` updates only, no release since 2.1.332); cline, goose, dexto, gemini-cli, aider
+(nothing since the last run but notices): no counterpart. No new todo this run, and none held
+back.
