@@ -49,10 +49,19 @@ func (g *Server) startBridgeSessionReaper(ctx context.Context) {
 	}()
 }
 
-// reapBridgeSessions removes bridge sessions that have been idle longer than ttl.
+// idleBridgeSession is one session the reaper's scan judged idle: its key and
+// the LastActive it read while judging.
+type idleBridgeSession struct {
+	sessionKey string
+	lastActive time.Time
+}
+
+// reapBridgeSessions removes bridge sessions that have been idle longer than
+// ttl, and logs each one it removes by key with how long it had been idle.
 func (g *Server) reapBridgeSessions(ttl time.Duration) {
-	cutoff := time.Now().Add(-ttl)
-	var reaped []string
+	now := time.Now()
+	cutoff := now.Add(-ttl)
+	var judgedIdle []idleBridgeSession
 
 	g.sessions.Range(func(key, val any) bool {
 		sessionKey := key.(string)
@@ -71,25 +80,54 @@ func (g *Server) reapBridgeSessions(ttl time.Duration) {
 			return true
 		}
 		if lastActive.Before(cutoff) {
-			reaped = append(reaped, sessionKey)
+			judgedIdle = append(judgedIdle, idleBridgeSession{sessionKey: sessionKey, lastActive: lastActive})
 		}
 		return true
 	})
 
-	for _, sessionKey := range reaped {
-		val, ok := g.sessions.LoadAndDelete(sessionKey)
-		if !ok {
-			continue // already gone
-		}
-		s := val.(*Session)
-		s.close()
-
-		if err := g.store.DeleteSession(sessionKey); err != nil {
-			log.Printf("[reaper] failed to delete bridge session %s from DB: %v", sessionKey, err)
+	evicted := 0
+	for _, idle := range judgedIdle {
+		if g.evictIdleBridgeSession(idle, now) {
+			evicted++
 		}
 	}
 
-	if len(reaped) > 0 {
-		log.Printf("[reaper] reaped %d idle bridge session(s) (ttl=%s)", len(reaped), ttl)
+	if evicted > 0 {
+		log.Printf("[reaper] reaped %d idle bridge session(s) (ttl=%s)", evicted, ttl)
 	}
+}
+
+// evictIdleBridgeSession removes one session the scan judged idle, and reports
+// whether it was still there to remove.
+//
+// The scan reads Status under the session's lock and lets go before this
+// runs, so a turn can start in between. Closing the session then cancels that
+// turn. Whether the reaper should skip such a session instead is an open
+// question (todo 157703ea); until it is answered this keeps the old behaviour
+// and says in the log when it happens, so a session reaped mid-turn can be
+// told apart from an idle one.
+func (g *Server) evictIdleBridgeSession(idle idleBridgeSession, now time.Time) bool {
+	val, ok := g.sessions.LoadAndDelete(idle.sessionKey)
+	if !ok {
+		return false // already gone
+	}
+	s := val.(*Session)
+	s.mu.Lock()
+	statusAtEviction := s.Status
+	lastActiveAtEviction := s.LastActive
+	s.mu.Unlock()
+
+	idleFor := now.Sub(idle.lastActive).Round(time.Second)
+	if statusAtEviction == Running || !lastActiveAtEviction.Equal(idle.lastActive) {
+		log.Printf("[reaper] WARNING: evicting bridge session %s, judged idle for %s, but it is now %s (last active %s); closing it cancels that work",
+			idle.sessionKey, idleFor, statusAtEviction, lastActiveAtEviction.UTC().Format(time.RFC3339))
+	} else {
+		log.Printf("[reaper] evicting bridge session %s: %s, idle for %s", idle.sessionKey, statusAtEviction, idleFor)
+	}
+	s.close()
+
+	if err := g.store.DeleteSession(idle.sessionKey); err != nil {
+		log.Printf("[reaper] failed to delete bridge session %s from DB: %v", idle.sessionKey, err)
+	}
+	return true
 }
