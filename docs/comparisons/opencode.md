@@ -1304,3 +1304,68 @@ chain already reports which half ran and which did not (`agent/chain.go:268-277`
 #67135 (a regenerated title is told the current one), #67194 (one memory folder for all
 projects), #67053 (gzip to opencode's own gateway), #67038, #67164, #67211, #67202, #67039
 (remote instruction files, pooled MCP streams, sandbox, workerd, remote shells): no counterpart.
+
+## 2026-11-30: an MCP server's instructions and its lost connection, against inber's MCP client
+
+Two opencode changes to its MCP client, each with a measurement.
+[#67382](https://github.com/anomalyco/opencode/pull/67382) passes on the `instructions` an MCP
+server returns from `initialize` for servers attached at run time, which it had dropped. With
+the text missing, a model used a desktop PDF app's tools on 0 of 17 everyday PDF requests and
+reached for pypdf or qpdf; with the same text in `AGENTS.md` it used them on 15 of 17.
+[#62756](https://github.com/anomalyco/opencode/pull/62756) keeps a server's last tool list when
+its connection drops and reconnects once on the next call that needs it, with a 1 s to 10 s
+backoff and no background retries. Before it, a drop removed the tools and told the model so,
+and their return told it again with every signature: 391 removal notices in 62 sessions over 14
+days of one local database, most of them for tools that came back.
+
+inber's client, read today:
+
+- It throws the `initialize` result away (`tools/mcp/client.go:281-282`, `_ = initResp`), so a
+  server's instructions never reach the model. Measured on this host: the bridge's own MCP
+  server returns `capabilities`, `protocolVersion` and `serverInfo` and no instructions, so
+  nothing is lost today.
+- It reads one page of `tools/list` and never looks for `nextCursor` (`:290-303`). The same
+  server lists 3 tools on one page, so nothing is lost today.
+- Its tool list is fixed when the engine is built (`server/session_creation.go:232`), so a
+  dropped server changes nothing the model sees and the prompt cache holds, which is the
+  half opencode had to add. But nothing restarts a server that died: each call fails
+  (`server/session_mcp.go:149-157`) until the caller resumes the session
+  (`server/api_bridge.go:603-608`). How often llm-bridge does that was not measured.
+
+- **What inber should consider:** read `instructions` at `tools/mcp/client.go:282` and decide
+  where a server's own text may go. It is text from outside the session, so it wants the same
+  care as a tool result, and anything put in the system prompt has to stay byte-stable or the
+  cache breaks. Do this before the first server that sends instructions is given to an inber
+  session; opencode's 0 of 17 is what the gap costs then. Follow `nextCursor` in the same
+  change. No todo: neither gap is live on this host, and the restart question needs the
+  resume rate first.
+
+**Screened, nothing new to inber.** codex
+[#64810](https://github.com/openai/codex/pull/64810) (a hook that rewrites a tool's input voids
+the approval given to the original): inber's gate and its tool are handed the same string
+(`agent/chain.go:445`, `:466`) and no hook can rewrite it.
+[#64781](https://github.com/openai/codex/pull/64781) (one command's approval prompt paused a
+sibling's timeout): inber runs the calls of one reply in order (`agent/agent_run.go:434`).
+[#64829](https://github.com/openai/codex/pull/64829) (a read-only profile fell back to writable
+on a second cold resume): inber records the mode and puts it back on a rebuild
+(`guard/state.go:131-152`, `server/session_creation.go:456`), and an unreadable mode restores as
+Observe. [#64785](https://github.com/openai/codex/pull/64785) (an injected correction overtook
+the task it corrected, and queued ones were lost on shutdown): the admission order of an
+injected message is open todo `5320b48f-3ddb-472d-b740-747211b78aab`. #64804 (the model named
+on each usage record): nearest is open todo `79e0551c-d08c-4b12-b9ed-6c3306d35542`. goose
+[#11551](https://github.com/aaif-goose/goose/pull/11551) (a reply that spent its whole output
+budget on reasoning is reported as that): inber already ends such a turn with an error and
+stores nothing when the reply has no text (`agent/agent.go:614-622`,
+`agent/output_limit_reply.go:35-39`); the budget that causes it is open todo
+`79b8f9e5-8ba8-4578-8fb8-ede0e6f7615c`.
+[#13788](https://github.com/aaif-goose/goose/pull/13788) (a buffered tool call was dropped when
+a chat-completions stream ended on `[DONE]` with no finish reason): inber's one stream reader
+on that side collects each call as its item finishes and fails a stream with no completed event
+(`agent/codex_subscription.go:313-350`). Claude Code 2.1.333: a stopped reply that ran again
+when a background notice was queued behind the stop is the shape of open todo
+`27dcb8e6-8844-41ef-8960-85feee45ae9d`; a first prompt that waited 10 minutes on a slow
+`git status` and now waits 30 s is open todo `08f50e1f-5f63-4cbb-a942-985f7ca16d9d` (inber's
+git helper has no deadline); a call to a silent language server now gives up after 60 s, and
+inber's MCP wait already gives up after 30 s (`tools/mcp/client.go:54`, `:381-391`). opencode
+#67226, #67098, #67421 and #67365 (quiet script children, denial reasons for nested callers, a
+field rename, archived sessions): no counterpart or already recorded at 2026-10-29.

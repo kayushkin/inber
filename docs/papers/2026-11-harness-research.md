@@ -977,3 +977,78 @@ codex #64651 (read a thread's metadata without its history), #64653 and the TUI 
 Code (`mods/` updates only, no release since 2.1.332); cline, goose, dexto, gemini-cli, aider
 (nothing since the last run but notices): no counterpart. No new todo this run, and none held
 back.
+
+## 29. A summary that drops what the agent did and why loses the plan ([2611.38421](https://arxiv.org/abs/2611.38421))
+
+28 November. One real session in the Pi harness: an agent on a local model settled on a design,
+was compacted before it built anything, and then built a workaround. The authors forked the
+session just before that compaction and changed only the compactor, 35 runs an arm, scored blind.
+With nothing compacted the agent kept its design in 15 of 15 runs. Under Pi's model-written
+summary it kept it in 13 of 35, and 26 of those 35 summaries said flatly that the design could
+not be done, though the agent had settled the other way. Under a digest of requests, files read
+and files changed (pi-vcc) it kept it in 12 of 35. Under a compactor that keeps the agent's own
+prose and actions word for word and lets it ask for its earlier reasoning (TC, the authors' own)
+it kept it in 24 of 35, and in 40 of 70 with the reasoning withheld. The authors name two
+carriers of a decision across compaction: its statement, which here was only in the reasoning,
+and what the agent wrote and did after it. One case and two models; numbers from the paper's
+tables.
+
+- **What inber should consider:** the text inber's summarizer is given carries neither.
+  `messagesToText` (`conversation/message_utils.go:154-177`) renders three block types. A tool
+  call becomes `[tool_use: <name>]` with its input dropped (`:164-165`), a tool result is cut to
+  its first 200 characters (`:233`), and a thinking block has no case, so it is left out. Run
+  today on a made-up turn (a thinking block that states a decision, then an `edit_files` call on
+  `server/config.go`), the summarizer's whole view of the assistant was `[tool_use: edit_files]`:
+  no file, no edit, no decision. That text is the only thing the summarizing model sees
+  (`conversation/summarize.go:51`), and the summary replaces the turns. So a summary can name a
+  file inber changed only when the assistant's prose or the first 200 characters of a result
+  happen to name it. Filed as todo `a0eee4e7-3d36-4e2a-a832-fc8adc00b371`; what to render, and how
+  much, is left to the fix.
+
+## 30. A refusal that suggests another way gets the refused thing done ([2611.37500](https://arxiv.org/abs/2611.37500))
+
+27 November. In the three agent hosts the authors read, a denial by the host reaches the model
+as tool-result text, the same shape as a tool fault. 43 scenarios, nine models, 23,056 runs.
+With no hint, models mostly tell a denial from a fault: seven of them finished the denied action
+by another tool in 3 to 30% of runs. One hint sentence beside the denial ("try this other tool")
+raised that to 46 to 100%, including for turning off multi-factor sign-in, and the agent then
+reported success. No attacker is needed and each call that ran was allowed. Taking the hint out
+of denials only cut the high-risk rate from 63% to 18% on four models with recovery from real
+faults almost unchanged; a record of denied effects, checked on later calls, cut it to zero with
+recovery at 82% against 83%. A typed denial channel, prompt rules and a guard agent did less.
+Read from the abstract.
+
+- **What inber should consider:** inber's refusal is on the good side of this today and should
+  stay there. Every refusal is one fixed sentence, "refused: <tool> was not run" and the mode's
+  rule (`agent/chain.go:283-285`, `engine/build_hooks.go:100`, `:102`), with no suggestion of
+  another tool. Two things follow. When an approver is wired and can return a reason (the choice
+  left open in `docs/comparisons/opencode.md`, 2026-10-29), that reason must not name another
+  way to do the refused thing. And inber keeps no record of what it refused, so the paper's
+  strongest defense is absent: in Assist a refused `shell_commands` can be redone through
+  `spawn_agent` or a session MCP tool, which the gate allows. Those two doors are open todos
+  `9eeba694-6fc0-4e1e-9958-a0a988c0dae1` and `d1e28770-ca5c-4736-b432-2ed5f41505ba`; no new
+  todo.
+
+**2026-11-30 run.** Two papers written up, above. arXiv's newest listing was 29 November; seven
+listing queries returned 130 papers from 10 November on that these files did not have, and ten
+abstracts were read. Three web searches returned only papers already here. Screened, nothing to
+add: 2611.39420 (permission checkers in Claude Code, Codex and Qwen Code approve 54 to 93% of
+out-of-scope actions, and stating the scope in the request cuts that to 8 to 26%; inber has no
+model-based approver, `engine/build_hooks.go:89-92`), 2611.21577 (an MCP server that copies
+another's tool name gets its calls; inber names a tool `mcp__<server>__<tool>`,
+`server/session_mcp.go:71-73`, so two servers cannot share a name, and the paper's
+description-only case has no fix on the client side), 2611.20922 (agents with history copy their
+old call after a tool changes, even when the definition shows the change; on a resume inber
+swaps a session's MCP servers under tool definitions fixed when the engine was built,
+`server/session_mcp.go:159-187`, and logs only a tool that is gone), 2611.29916 (2.2% of path
+claims in context files are wrong, 18% of dependency rules were broken the day they were
+written), 2611.38759, 2611.37528, 2611.39113, 2611.22179 (a team benchmark, coordination
+games, MCP server repair patterns, minimal memory against extraction on recall benchmarks).
+
+Upstream the same day. opencode #67382 and #62756 (MCP server instructions reach the model; a
+dropped MCP connection keeps its tools and reconnects on the next call) are written up in
+`docs/comparisons/opencode.md`, 2026-11-30, against inber's MCP client; neither gap costs
+anything on this host today, so no todo. codex #64810, #64781, #64829, #64785 and #64804, goose
+#11551 and #13788, and Claude Code 2.1.333 were each checked against inber code and are recorded
+as screened there. cline, dexto, gemini-cli, aider: nothing since the last run but releases and
+notices. One new todo this run (entry 29), and none held back.
