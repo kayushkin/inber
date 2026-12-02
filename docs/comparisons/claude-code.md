@@ -1206,3 +1206,34 @@ Code Mode, terminal and desktop fixes.
   B's starting point. Each retry sends the whole transcript again, and those calls reach no
   spend cap today (open todo `7be5a692-28af-42c2-963e-ea7b9e5ea3b0`), so the count is a cost
   decision as well.
+
+## Harness-watch — 2026-12-01 (CC 2.1.334): a tool input that is not an object must not stay in the session
+
+[`7b7ce75d`](https://github.com/anthropics/claude-code/commit/7b7ce75d) adds 2.1.334 to the
+changelog, about 290 lines. One line bears on inber's code; the rest is gateway, plugin, Code
+Mode, editor and terminal fixes. Two more were checked and match what inber already does: a
+reply that hits the output limit before any text ends the turn as an error and is not stored
+(`agent/agent.go:614-623`), and a summary that fails leaves the transcript alone
+(`conversation/summarize.go:63-66`).
+
+- **"Fixed a session failing on every request after Claude called a tool with an input that is
+  not an object."** A tool call's input has to be a JSON object when it is sent back, so one bad
+  call kept in history fails every later request. inber's Anthropic route takes the input as the
+  API gives it. Its OpenAI route checks that the arguments are valid JSON and not that they are
+  an object (`agent/openai_conversion.go:254`). Run today in a throwaway test: arguments of
+  `null`, `[1,2]`, `"ls -la"` and `7` each convert without error, are stored in the transcript
+  as the `tool_use` input, and are sent back as that same text on the next request
+  (`agent/openai_conversion.go:120-126`). A tool that parses its input returns an error for it, so the
+  model can try again; the bad call stays. An empty string, which
+  some OpenAI-compatible servers send for a tool with no arguments, fails the check and ends
+  the whole turn with "arguments that are not valid JSON" (`:255`, `engine/turn_openai.go:117-119`).
+  Not measured: whether any provider inber calls rejects a non-object argument in history, or
+  sends the empty string. The server's journal since the check was added on 28 October holds
+  no such error, on very little OpenAI-route traffic.
+
+- **What inber should consider:** decide at the conversion what a non-object argument is.
+  Three choices, none taken here: refuse it there as the turn-ending error an invalid one
+  already is; store the call with `{}` and hand the model an error result that quotes what it
+  sent; or read the empty string as `{}` and refuse the rest. The first is the loudest and
+  costs a turn for a mistake the model could have fixed. No todo: the fault is in the code,
+  and its cost on a live provider is unmeasured.

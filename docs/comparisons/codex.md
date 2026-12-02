@@ -271,3 +271,29 @@ user's original request survives only as the summarizer chose to restate it.
   checking that `response.completed` still carries usage and output. Consider a pin flag on
   messages that compaction copies through, starting with the first user message of a session.
   Neither is a defect.
+
+## 2026-12-01: a child's report is kept until the parent's transcript holds it
+
+[#65076](https://github.com/openai/codex/pull/65076) stops forwarding a V3 worker's final
+answer by itself: the worker sends its result with `send_message` and frees its slot with
+`stop_agent`. Codex then tracks each accepted report until it is written to the parent's
+rollout, and keeps an unread one for the next turn when the turn it started is interrupted;
+its test resumes a worker that was evicted while idle and checks that its report reaches
+the parent's rollout exactly once. opencode
+[#63416](https://github.com/anomalyco/opencode/pull/63416) closes the same hole after a crash:
+acknowledging a child's report marks the parent's inbox row in the same SQLite transaction
+that removes the outbox row, so a restart can still wake the parent.
+
+inber keeps a child's result only in the goroutine that delivers it. Read today:
+`deliverResult` drops it with a log line when the parent is no longer in memory
+(`server/spawn_delivery.go:47-51`), and when the turn it starts on an idle parent fails, the
+error is logged and nothing retries (`:143-146`). One such failure is a parent over its guard
+limit: `RunTurn` returns before the message is logged or added to the conversation
+(`engine/engine.go:268-279`), so the parent's side keeps only the first 500 characters, in the
+request row (`server/server.go:380`).
+
+- **What inber should consider:** this is decision 3 of open todo
+  `cbfe6444-b3de-478f-8adf-79336b3cc89b` (where a result goes when the parent is gone). Both
+  upstream fixes answer it the same way: the report is a stored row that is deleted only once
+  the parent's transcript has it, and startup replays what is left. Where such a row would
+  live in inber's store is part of that decision. No new todo.
