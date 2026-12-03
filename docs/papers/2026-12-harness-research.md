@@ -56,7 +56,49 @@ kept recall the same at lower cost. The store is the authors' own. Read from the
   footer as an instruction ("search the archive before answering about earlier work") and
   measure whether the model then calls `memory_expand`. No new todo.
 
-**2026-12-01 run.** Two papers written up, above. arXiv's API answered 403, so the listing came
+## 3. A harness that decides less scores higher with frontier models, and lower with weaker ones ([2612.02442](https://arxiv.org/abs/2612.02442))
+
+1 December. Freehand (Microsoft, code at github.com/microsoft/FreeHand) gives the model a
+shell, its own memory and a meter, and fixes nothing else: no prescribed approach, no tool
+timeouts set in advance, no compaction at a threshold. Across five domains and three frontier
+model families it outscored each model's first-party harness (Codex, Claude Code, Gemini CLI)
+in all 11 settings, by 5.1 points on average at 49% lower cost, and the others took 17 to 62%
+longer in a side-by-side rerun. It also beat OpenCode, Pi and a bash-only harness that still
+fixes its workflow and timeouts. With lower-tier models the first-party harnesses won. Read
+from the abstract; what the meter shows and how the memory works were not read.
+
+- **What inber should consider:** inber decides the things the paper says to hand over, and
+  decides them the same way for every model. Compaction fires on a message count, 40 to 80 by
+  role, whatever the model's window or how full it is (`conversation/summarize.go:13-15`,
+  `conversation/summarize_config.go:42-58`), and a grep of `engine/`, `agent/` and
+  `conversation/` found no line that tells the model how much context or money it has used.
+  inber serves both kinds of model, so the paper argues for a switch per model tier, not for
+  removing the presets. The cheap first step is the meter: one line of used and remaining
+  context in the volatile part of the prompt, then count how often a frontier model asks to
+  compact before the threshold would have fired. `docs/comparisons/goose.md`, 2026-11-05, has
+  the matching upstream change (the model can refuse to compact). Not a defect; no todo.
+
+## 4. No handoff design between an orchestrator and its sub-agents held up under preregistered tests ([2612.04274](https://arxiv.org/abs/2612.04274))
+
+2 December. Requests with a joint rule ("a week's delay is fine, or new packaging, not both")
+were split across parallel sub-agents, in seven preregistered layers, over 8,000 workflows and
+nine models, scored exactly with no model as judge. Varied: whether a sub-agent sees the whole
+request or a brief, whether it returns a summary or a structured record, and whether the
+merger rereads the request. No effect held across task sets; rereading helped one small model
+on the first tasks (+5.6 points) and not on fresh ones. Two early effects came from the test
+rig: empty summaries, and an orchestrator that answered instead of delegating. A single agent
+reading the whole request was the cheapest design for every model and never worse on both
+quality and cost; with GPT-6.1 it cost under a fifth of any parallel design. Read from the
+abstract.
+
+- **What inber should consider:** this is evidence to weigh before work on open todo
+  `1aa15c17-f507-4d33-ab30-a902951bbe42` (`spawn_agent` has no instructions channel) or on a
+  result schema for spawned work: the paper found no such interface change that reliably keeps
+  a cross-task rule, so measure on inber's own spawn tasks before building one. The two rig
+  faults are worth one look in inber's logs: a child whose summary is empty, and a parent that
+  answers a task it was told to delegate. Neither was checked here. No todo.
+
+**2026-12-01 run.** Two papers written up, entries 1 and 2. arXiv's API answered 403, so the listing came
 from ten abstract searches on arxiv.org, newest first: 423 papers, of which 11 abstracts were
 read. Screened, nothing to add:
 2612.01056 (Codex CLI and a DeepSeek harness act on 96 to 100% of a user's false claims about
@@ -94,3 +136,42 @@ stored once per parallel tool call; inber's OpenAI route carries no reasoning it
 #65128, #65118, #65077 and #65099, opencode #67641, #67628, #65769 and #67552, gemini-cli
 #30568. cline and aider: releases and notices only. One new todo this run (entry 1), and none
 held back by the cap of three.
+
+**2026-12-03 run.** Two papers written up, entries 3 and 4. arXiv's API answered this time, but
+the listing again came from ten abstract searches on arxiv.org, newest first: 358 papers, 61
+of them new since the last run, 12 abstracts read. Screened, nothing to add:
+2612.00080 (a supervisor that has read injected text blocks clean actions, 8% of attacked tasks
+finish safely; making it quote the offending text and cancelling blocks it cannot support
+raises that to 77 to 84%; against a compromised agent an in-process supervisor fell in 25 of
+60 attacks and one under a separate user in none; inber's guard is rules in the agent's own
+process, with no model supervisor),
+2611.40591 (Roller: a runtime's session log can differ from the requests sent to the model;
+the same gap as the 2026-12-03 section of `docs/comparisons/goose.md`, seen from the training
+side),
+2612.03586 (a signed per-task list of permitted MCP tools, checked at a proxy),
+2612.03493 (one declarative policy across harness, gateway and executor; structured preflight
+removed unnecessary escalations that prose rules caused in 6 to 19 of 25 runs),
+2612.03697 (approximate KV-cache reuse across agents changes 41 to 86% of security reports;
+serving side), 2612.03504 (orchestration as a regenerated script), 2612.03366 (playbook rules
+kept or dropped by measured utility), 2612.00693 (public leaderboards cannot show whether a
+harness advantage is specific to a model), 2612.00629 and 2612.01940.
+
+Upstream the same day. goose #13946 is written up in `docs/comparisons/goose.md`, 2026-12-03,
+against inber's transcript decode; one todo filed. codex #65287 (a multi-agent tool could reach
+an agent in another session by its id; now checked against the caller's session) is evidence
+for open todo `ceedbf75-fe23-43a2-aa2f-5fb90a5f67cd`: `steer_agent` passes a model-written
+`session_key` to `Server.Inject`, which looks it up among all sessions
+(`server/spawn_tools.go:48`, `server/session_management.go:110-116`). Checked against inber
+code and not written up: dexto #1429 (a manual compaction that would grow the context is
+skipped; inber's explicit compact goes through the same message-count check as a turn,
+`engine/lifecycle.go:83`, so it does nothing on a short chat, and no path compares the summary
+with what it replaces), Claude Code 2.1.335 (colored `git status` in the context; inber reads
+`--porcelain`, `engine/workflow_git.go:76`), goose #13974 (reasoning tokens reported outside
+`completion_tokens`; inber takes `completion_tokens` as given, `agent/openai_conversion.go:241`,
+and no provider it calls is known to split them), dexto #1431 (a host may require a named
+tool; inber forces a tool only for one-shot schemas, `server/oneshot_schema.go:63`). Not in
+this repository: goose #11795 and gemini-cli #30415 (a shell capture with no memory cap, a web
+search with no deadline) concern tools that live in tool-store. Read and not checked against
+code: dexto #1427, codex #65434, #65438, #65348, #65341, #65352, #65319 and #65369, opencode
+#67880, #67852, #67897, #67900, #67902, #67687, #67867, #67833 and #67874, goose #13958. cline,
+aider: notices only or nothing. One new todo this run, and none held back by the cap of three.

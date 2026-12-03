@@ -2397,3 +2397,44 @@ client, past the usage counters (open todo `7be5a692-28af-42c2-963e-ea7b9e5ea3b0
   read too, and a reply that is a tool call or a refusal needs the standalone path as a fallback.
   Price both ways on real sessions with cached and fresh input counted apart, as paper 12 in
   `docs/papers/2026-11-harness-research.md` asks. Not a defect; no todo filed.
+
+## Harness-watch — 2026-12-03 ([#13946](https://github.com/aaif-goose/goose/pull/13946)): a saved transcript must reload byte for byte
+
+goose kept a tool error as one string. Reloading a session wrapped it a second time
+(`-32002: Tool not found` came back as `-32603: -32002: Tool not found`), so an earlier message
+in the next request changed and the provider's cached prefix no longer matched. The fix stores
+the error's code, message and data and reads old records without wrapping them again. The rule
+under it: what a session sends after a reload must be the bytes it sent before.
+
+inber breaks that rule in a different field. A model's reply enters the transcript through
+`resp.ToParam()` (`agent/agent.go:626`, `engine/turn_openai.go:190`), which keeps each tool
+call's input as the raw JSON the model wrote. The SDK types that input as `any`, so decoding a
+transcript with `encoding/json` turns it into a map, and the next encode sorts the keys and
+writes every number through float64. Three places decode a transcript that way: a fork's copy
+of its parent (`server/session_forking.go:23-31`), a session rebuilt after a restart or an
+eviction (`server/session_creation.go:559`), and the command-line resume
+(`session/workspace.go:108`). Run today in a throwaway test, one encode, decode and encode
+turned `{"text":…,"channel_id":1234567890123456789,"zeta":1,"alpha":2.0,"big":1e3}` into
+`{"alpha":2,"big":1000,"channel_id":1234567890123456800,"text":…,"zeta":1}`. Text, thinking and
+tool results came back unchanged.
+
+Two costs. The first is the cache. inber puts its cache breakpoints inside the message history
+(`agent/agent.go:717-737`), so the cached prefix covers the transcript, and Anthropic's caching
+guide says a change of key order in a `tool_use` block breaks the cache. A fork is made while
+its parent is live and the cache is warm, so by the code its first request stops matching at
+the first tool call whose keys the model did not write in sorted order, and pays the write
+price for the rest. Of the 1,516 tool calls in this host's 142 saved server transcripts, 258
+have keys out of sorted order, in 48 transcripts; that undercounts, because a transcript
+rebuilt once is already sorted. Not measured: the cached-token count on a real fork (85% that
+it reads fewer cached tokens than its parent's next call would, from the guide and the byte
+change, not from a call), and how often this host forks. The second cost is the record: an
+integer of 2^53 or more in a past call changes value in the model's own history, and the next
+save writes the changed value to `messages.json`. That is the number fault of open todo
+`0b022fa6-15b0-4e30-a7f3-8a8e3003d76b`, on the path to storage instead of the path to the tool.
+
+- **What inber should consider:** make a decoded transcript encode to the bytes it was decoded
+  from, and pin it with a round-trip test. Filed as a todo. What the fix has to decide: copy a
+  fork's transcript without JSON (the blocks are mutated in place for cache marks, so it must
+  still be a deep copy), or decode tool inputs as raw bytes in all three places, or put inputs
+  in one fixed form when the reply first enters the transcript, which also changes what a live
+  session sends back and still needs exact numbers.
