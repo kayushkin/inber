@@ -2433,7 +2433,8 @@ save writes the changed value to `messages.json`. That is the number fault of op
 `0b022fa6-15b0-4e30-a7f3-8a8e3003d76b`, on the path to storage instead of the path to the tool.
 
 - **What inber should consider:** make a decoded transcript encode to the bytes it was decoded
-  from, and pin it with a round-trip test. Filed as a todo. What the fix has to decide: copy a
+  from, and pin it with a round-trip test. Filed as todo
+  `5dc243c0-5855-4b3f-aff3-43040cc28580`. What the fix has to decide: copy a
   fork's transcript without JSON (the blocks are mutated in place for cache marks, so it must
   still be a deep copy), or decode tool inputs as raw bytes in all three places, or put inputs
   in one fixed form when the reply first enters the transcript, which also changes what a live

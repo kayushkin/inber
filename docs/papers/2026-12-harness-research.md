@@ -157,7 +157,7 @@ kept or dropped by measured utility), 2612.00693 (public leaderboards cannot sho
 harness advantage is specific to a model), 2612.00629 and 2612.01940.
 
 Upstream the same day. goose #13946 is written up in `docs/comparisons/goose.md`, 2026-12-03,
-against inber's transcript decode; one todo filed. codex #65287 (a multi-agent tool could reach
+against inber's transcript decode, filed as todo `5dc243c0-5855-4b3f-aff3-43040cc28580`. codex #65287 (a multi-agent tool could reach
 an agent in another session by its id; now checked against the caller's session) is evidence
 for open todo `ceedbf75-fe23-43a2-aa2f-5fb90a5f67cd`: `steer_agent` passes a model-written
 `session_key` to `Server.Inject`, which looks it up among all sessions
