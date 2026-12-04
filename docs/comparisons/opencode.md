@@ -1369,3 +1369,58 @@ git helper has no deadline); a call to a silent language server now gives up aft
 inber's MCP wait already gives up after 30 s (`tools/mcp/client.go:54`, `:381-391`). opencode
 #67226, #67098, #67421 and #67365 (quiet script children, denial reasons for nested callers, a
 field rename, archived sessions): no counterpart or already recorded at 2026-10-29.
+
+## 2026-12-04: the model can cancel what it started, and inber's steer tool names a tool that is gone
+
+[#68207](https://github.com/anomalyco/opencode/pull/68207) adds a `cancel` tool, behind a
+flag. Until now only the person could stop background work, and the PR says what models did
+instead: one made a script's config read-only so the script would crash. `cancel({ids})` takes
+the id of a script, shell or sub-agent of the calling session and answers one line per id
+(cancelled, already finished, or no such running work, which is also the answer for another
+session's id). A sub-agent is stopped as a tree: mark it stopping, cancel each session's jobs,
+interrupt, wait for idle, and repeat until nothing new has started, and a stopping session's
+report is dropped, so "this call's result is the last word on it".
+[2612.04803](https://arxiv.org/abs/2612.04803) measured the same gap in sandboxes on
+3 December: every one of six creates cancelled after the backend accepted them and before the
+id came back kept its container past 30 seconds, while all 12 stops by a known id removed it.
+
+inber, by the code: a model can start a child (`spawn_agent`) and send it text (`steer_agent`)
+and cannot stop it. Only the HTTP stop can, and its cascade reads the child list once
+(`server/session_management.go:82-99`). The two faults opencode's loop and dropped report guard
+against are both open here: a child stopped before its turn starts runs the whole turn (todo
+`7de193b1-9446-46fc-bebc-869375261ed8`), and a stopped child's result starts its stopped parent
+again (todo `27dcb8e6-8844-41ef-8960-85feee45ae9d`). A child's own bound is its timeout, five
+minutes unless the caller sets one (`server/spawn.go:23`, `:324-327`), and that deadline does
+reach the turn (`server/session.go:136-142`).
+
+Found while reading the counterpart: `steer_agent` tells the model to take `session_key` "from
+spawn response or sessions_list" (`server/spawn_tools.go:26`). No agent holds a `sessions_list`
+tool (`server/agent_tools.go:10-31`; `server/workspace_tools_test.go:459-462` asserts it is
+gone). A non-orchestrator's only source is the key in the spawn reply
+(`server/spawn_tools.go:143-144`), since `agents_status` prints no session key
+(`server/status_tools.go:55-76`). Filed as todo `5bb7f050-3e10-441b-a866-4ac785f04181`.
+
+- **What inber should consider:** fix the two stop todos before giving a model a cancel tool;
+  a cancel that can be undone by its own child's report would tell the model something false.
+  When one is built, opencode's contract is the part to copy: ids only of the caller's own
+  children (the same check todo `ceedbf75-fe23-43a2-aa2f-5fb90a5f67cd` wants for `steer_agent`),
+  one result line per id, and no later report from a cancelled child.
+
+**Screened, nothing new to inber.**
+[#68086](https://github.com/anomalyco/opencode/pull/68086) and codex
+[#65680](https://github.com/openai/codex/pull/65680) (a tool catalog that lists names only and
+leaves the rest to search) are in `docs/papers/2026-12-harness-research.md`, entry 5.
+[#68184](https://github.com/anomalyco/opencode/pull/68184) (a shell call's `cwd` was dropped as
+an unknown key and the command ran in the wrong checkout; 30 of about 15,000 scripts, all from
+Opus models): inber's server tools also decode into a struct and ignore unknown keys
+(`server/spawn_tools.go:105-114`), so `timeout` for `timeout_seconds` would give a child the
+default five minutes with no error. No such call was looked for in inber's logs, so no todo.
+[#68162](https://github.com/anomalyco/opencode/pull/68162) (the placeholder "(no output)" was
+stored as the command's output): inber writes its placeholder only in the display line
+(`engine/display_tools.go:149`). [#68182](https://github.com/anomalyco/opencode/pull/68182)
+(thinking blocks with an empty signature were dropped on later turns): inber strips thinking
+only after the API rejects a signature (`engine/turn_execute.go:45-47`,
+`conversation/repair.go:229`); not tried against a gateway that sends empty ones.
+[#68232](https://github.com/anomalyco/opencode/pull/68232) (a schema answer called beside
+other tools in one step): inber's schema path offers one forced tool
+(`server/oneshot_schema.go:54-68`). #68229, #68198, #68067, #68228 and #68230: no counterpart.

@@ -98,6 +98,35 @@ abstract.
   faults are worth one look in inber's logs: a child whose summary is empty, and a parent that
   answers a task it was told to delegate. Neither was checked here. No todo.
 
+## 5. The harness changes the bill far more than the pass rate, and most of the extra is text re-sent on every call ([2612.05657](https://arxiv.org/abs/2612.05657))
+
+3 December. HarnessTax ran eight models in three production harnesses (Claude Code, Codex, Pi)
+on SWE-bench Lite, Terminal-Bench 2.0 and 4.0 and Terminal-Bench Science. For a fixed model the
+harness rarely moved the success rate and moved the cost a lot: with Claude Fable 5 on
+Terminal-Bench 4.0, Claude Code cost 2.1 times what Pi did with no detectable gap in success,
+and Pi, with four tools, sat on the cost-success frontier on every benchmark. Much of the
+extra cost is the system prompt, the tool definitions and the accumulated context sent again
+with each call, "including definitions of tools the model never calls". Turning sub-agents on
+in Codex cost 3.0 times as much on Terminal-Bench 2.0 with no gain. Read from the abstract.
+Two harnesses cut that same text this week: opencode
+[#68086](https://github.com/anomalyco/opencode/pull/68086) lists only namespaces and pinned
+tools up front and leaves the rest to search (input tokens down 6.9%, pass rate down 0.3
+points with an interval spanning zero, about 21,000 trials on six models), and codex
+[#65680](https://github.com/openai/codex/pull/65680) adds a names-only hint held to 1 KiB.
+[2612.02273](https://arxiv.org/abs/2612.02273) is the other side on sub-agents: cheap,
+read-only, short-lived delegates cut median cost by 13% on issue fixing and 45 to 83% on code
+review, with no significant change in results.
+
+- **What inber should consider:** inber sends every tool definition on every call and has no
+  search or deferred catalog (a grep of `agent/`, `engine/`, `server/` and `tools/` found
+  none); the tools block is cached (`agent/agent_run.go:38`), so the repeat costs the
+  cache-read rate, not the full rate. The number to get first is inber's own: bytes of tool
+  definitions per request beside the count of distinct tools each session called. For
+  sub-agents inber already records what it needs: each child's request row carries its cost
+  and its parent request (`server/spawn.go:353`, `:408-415`), so the cost of sessions that
+  spawned can be set beside those that did not before deciding anything about
+  `spawn_agent`. Neither was measured here. Not a defect; no todo.
+
 **2026-12-01 run.** Two papers written up, entries 1 and 2. arXiv's API answered 403, so the listing came
 from ten abstract searches on arxiv.org, newest first: 423 papers, of which 11 abstracts were
 read. Screened, nothing to add:
@@ -175,3 +204,43 @@ search with no deadline) concern tools that live in tool-store. Read and not che
 code: dexto #1427, codex #65434, #65438, #65348, #65341, #65352, #65319 and #65369, opencode
 #67880, #67852, #67897, #67900, #67902, #67687, #67867, #67833 and #67874, goose #13958. cline,
 aider: notices only or nothing. One new todo this run, and none held back by the cap of three.
+
+**2026-12-04 run.** One paper written up, entry 5. arXiv's API answered nine of nineteen
+searches (the rest were 429 or timed out), newest first: 346 papers, 13 abstracts read.
+Screened, nothing to add:
+2612.04803 (a create cancelled after the backend accepts it and before the id returns keeps its
+container; cited in `docs/comparisons/opencode.md`, 2026-12-04, as evidence for open todos
+`7de193b1` and `27dcb8e6`),
+2612.02273 (cheap read-only delegates; cited in entry 5),
+2612.04826 (a tool call a gateway permits by name and arguments can still return another
+user's record, 10 of 10 on Gitea; not checked against inber's guard),
+2612.01503 (DC-Bench: the best of 12 memory methods keeps what the next action depends on in
+27.9% of paired cases; evidence for open todos `421a8162` and `a0eee4e7`, what a summary
+keeps),
+2612.02506 (of 900 attempts 400 pass the tests and 172 are fit to merge; a read-only reviewer
+sub-agent and a workflow file raised that from 23% to 49% on seven tasks),
+2612.01448 (five months of an issue-to-merge pipeline: writing the change was 31% of the cost,
+and the instrumentation built into the producer never emitted anything, while the observer's
+did),
+2612.04831 and 2612.05645 (memory stores scored on recall benchmarks), 2611.41382 (rules, not a
+model, settle conflicting writes to shared memory, and keep both when unsure), 2612.03206 and
+2612.04571 (confidence from a trajectory or from repeated runs), 2611.38998.
+
+Upstream the same day. opencode #68207 (a cancel tool for the model) is written up in
+`docs/comparisons/opencode.md`, 2026-12-04, with seven more opencode PRs screened there; reading
+inber's counterpart found a parameter description that names a deleted tool
+(`server/spawn_tools.go:26`), filed as todo `5bb7f050-3e10-441b-a866-4ac785f04181`. Checked
+against inber code and not written up: dexto #1433 (a second compaction summarized only the
+messages after the first summary; inber's first summary is the first message of what the
+second one condenses, `conversation/summarize.go:40-50`, and text blocks reach the summarizer
+whole, `conversation/message_utils.go:161-162`), Claude Code 2.1.336 (a line that says when
+automatic compaction gives up; inber's turn discards that error, `engine/turn_prepare.go:66`,
+which open todos `36de2cf9` and `24bdb603` already name), codex #65577 (large arguments cut to
+a marked preview for the reviewing model; inber has no model reviewer), #65600 (form bounds
+through `f64`; the same loss is open todos `0b022fa6` and `5dc243c0`), goose #13958 (a resumed
+session started an extension since disabled). Read and not checked against code: codex #65679,
+#65597, #65563, #65608, #65606, #65569 and #65630. cline, aider, gemini-cli: notices only or
+nothing new. The job's own prompt was a second finding: it sends the todo search and POST to a
+port that no longer answers (`scripts/harness-watch.sh:132`, `:136`, `:147`), filed as todo
+`45159e82-be35-4b5e-a213-44f46f4647e2`. Two new todos this run, and none held back by the cap of
+three.
