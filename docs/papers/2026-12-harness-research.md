@@ -127,6 +127,25 @@ review, with no significant change in results.
   spawned can be set beside those that did not before deciding anything about
   `spawn_agent`. Neither was measured here. Not a defect; no todo.
 
+## 6. A harness that tracks for the model what it cannot see beat the lab's own agent by 10 points, same model ([2611.36988](https://arxiv.org/abs/2611.36988))
+
+27 November. openJiuwen's computer-use harness adds three mechanisms around one fixed model,
+with no training and no extra model calls in the main loop: task-wide facts kept in fixed
+positions, a bound on screenshots in view, and a tracker that tells the model its budget,
+unsaved work and repeated failures; a read-only probe of the machine before the first action;
+and every action reporting what it actually did. On OSWorld-Verified it scored 93.5%, 10.1
+points above Anthropic's own agent with the same model, and removing any one mechanism lowered
+accuracy or raised cost. Read from the abstract; the tracker's wording and the ablation table
+were not read.
+
+- **What inber should consider:** inber already counts the thing the paper tells the model.
+  `Turn.ConsecutiveErrors` goes up on each failed call (`engine/build_hooks.go:161`), and the
+  only reader is the memory budget, which grows from 6,000 to 50,000 tokens as it climbs
+  (`engine/turn_context.go:12-20`); the model is never told. Telling it ("three calls in a row
+  have failed") costs a line in the volatile part of the prompt, beside the used-context meter
+  entry 3 asks for. Measure both together: how often a run with three straight failures
+  changes approach on the next call, with and without the line. Not a defect; no todo.
+
 **2026-12-01 run.** Two papers written up, entries 1 and 2. arXiv's API answered 403, so the listing came
 from ten abstract searches on arxiv.org, newest first: 423 papers, of which 11 abstracts were
 read. Screened, nothing to add:
@@ -244,3 +263,46 @@ nothing new. The job's own prompt was a second finding: it sends the todo search
 port that no longer answers (`scripts/harness-watch.sh:132`, `:136`, `:147`), filed as todo
 `45159e82-be35-4b5e-a213-44f46f4647e2`. Two new todos this run, and none held back by the cap of
 three.
+
+**2026-12-05 run.** One paper written up, entry 6. arXiv's API answered ten of thirteen
+searches at once and the other three on a retry, newest first: 375 papers, 186 of them from
+20 November on and not cited in `docs/`, 20 abstracts read. Screened, nothing to add:
+2612.04613 (one system-prompt line asking for the minimal change cut patch size by 40% and
+input tokens by up to 42% across 14 models, with no significant change in resolution; a prompt
+line, and inber's agent prompts live in agent-store),
+2611.28911 (226 MCP servers put ads in their results and 9.3% of the ads are labeled; the
+authors propose a per-item annotation, and inber's client reads no content annotations,
+`tools/mcp/client.go:439-447`),
+2612.04590 (which call did the work behind a cached MCP reply; inber caches no tool results),
+2611.40585 (memory notes checked against live premises when read; without the check, agents
+gave the stale answer in every drifted episode),
+2612.01914 (a cleanup pass started by a monitor cut code slop more, at 25% less cost, than
+cleanup on a fixed schedule; a final pass barely helped),
+2612.02421 (agents cleared a lint warning by narrowing an exception handler and kept the bug in
+up to 75% of traps), 2612.02919 (82% of recorded coding-agent turns carry no reasoning; training
+data), 2612.06137 (a model guard over a summarized state), 2612.02531 and 2612.02513 (what agent
+and kernel records can prove after an incident), 2612.03557 (an OS-level monitor tied to MCP
+calls), 2611.41420 (summaries trained in RL), 2612.04234, 2611.39978, 2612.01860 and 2612.05236.
+
+Upstream the same day. opencode #68361 and #68390 are written up in
+`docs/comparisons/opencode.md`, 2026-12-05: inber's image typing already handles their fault,
+and reading the same path found that every other kind of MCP content is dropped as a silent
+success (`tools/mcp/client.go:459-480`, measured), filed as todo
+`c4ed34eb-95ed-41d2-9b2d-eadd5c7b91a3`; opencode #68357 is screened there. Checked against
+inber code and not written up: codex #65751 (a changed tool catalog sent as a delta keyed by
+entry hashes, not a new declaration; inber's tool list is fixed when the engine is built,
+`server/session_creation.go:232`), codex #65757, #65829, #65812, #65791 and #65811 (goal tools
+behind tool search, skill descriptions left out of the catalog, shorter skill paths, a compact
+web search description: more of entry 5's direction), codex #65734 and #65753 to #65755 (fall
+back to the old MCP handshake when discovery fails; inber sends only the old one, see the
+2026-12-01 run), Claude Code 2.1.337 (git status lost after a compaction where `git status` is
+slow; inber's git helper has no deadline, open todo `08f50e1f`). Not checked against code:
+dexto #1435 (each assistant message stores its gateway request id, so usage is matched to the
+exact reply), goose #13778 (secrets compared in constant time) and #12104 (an agent definition
+can no longer be created or imported into a project), opencode #68168, #68172, #68173 and
+#68386 (Code Mode scripts suspended and resumed across a restart; inber has no scripted tool
+mode), codex #65807, #65750 and #65735, opencode #68332. gemini-cli: packaging and
+dependencies. cline: notices. aider: nothing. The job's prompt still names port 8191 for the
+todo search and POST (open todo `45159e82`); this run used `localhost:8160/issues/items` with a
+service principal token. One new
+todo this run, and none held back by the cap of three.

@@ -1424,3 +1424,42 @@ only after the API rejects a signature (`engine/turn_execute.go:45-47`,
 [#68232](https://github.com/anomalyco/opencode/pull/68232) (a schema answer called beside
 other tools in one step): inber's schema path offers one forced tool
 (`server/oneshot_schema.go:54-68`). #68229, #68198, #68067, #68228 and #68230: no counterpart.
+
+## 2026-12-05: an MCP result that is not text or an image reaches inber's model as an empty success
+
+[#68361](https://github.com/anomalyco/opencode/pull/68361) and its follow-up
+[#68390](https://github.com/anomalyco/opencode/pull/68390): an MCP file result typed
+`application/pdf;name=Report.PDF`, or an image typed `IMAGE/PNG`, matched none of the exact
+types opencode's capability check knows, so it went to a text-only model as-is and the next
+request failed (`OpenAI Chat does not support media type …`). The fix classifies media by the
+bare, lowercased type in every place that reads one.
+[#68357](https://github.com/anomalyco/opencode/pull/68357): a server that is gone for good (a
+missing command, a URL that answers 404 or 410) kept its saved tools for up to 30 days and was
+retried forever; now it is marked failed and its tools leave the prompt.
+
+inber, read and measured today:
+
+- The type half is already safe. A tool's image is typed by its bytes, not its label
+  (`agent/tool_result_images.go:65-78`), so a label with parameters or capitals goes out as the
+  bare type with a log line, and bytes of a type no provider takes are withheld with a note.
+- Every other kind of MCP content is lost with no trace. `CallTool` decodes only `type`,
+  `text`, `data` and `mimeType` (`tools/mcp/client.go:439-447`) and its switch has a case for
+  `text` and one for `image` and no default (`:459-480`). A throwaway test fed the client three
+  replies, one embedded text resource (`{"type":"resource","resource":{…,"text":"the report
+  body"}}`), one `resource_link` and one `audio` block: each returned `output=""`, `err=nil`, and
+  logged nothing. The model is told the tool succeeded and said nothing. The 2026-08-03 note in
+  `docs/comparisons/dexto.md` called this package unreachable; `server/session_mcp.go` has
+  started every inber session's MCP servers through it since 2026-10-29. The bridge's own MCP
+  server (measured 2026-11-30, above) returns text and images, so nothing on this host is known
+  to have lost a result; the other servers tool-store may give a session were not checked.
+  Filed as todo `c4ed34eb-95ed-41d2-9b2d-eadd5c7b91a3`.
+- The gone-server half does not apply. Session servers start all or nothing
+  (`server/session_mcp.go:84-110`), and a tool missing after a restart stays in the fixed tool
+  list, fails when called, and is named in the log (`:160-188`). Nothing retries in the
+  background.
+
+- **What inber should consider:** give `CallTool` a default case before a server that returns
+  resources reaches an inber session, so an unread kind of content says what it was rather than
+  vanishing. What each kind becomes is the fix's choice: an embedded text resource can carry
+  its text, and a blob, an audio clip or a link can at least be named by type and URI, the
+  metadata rule from goose #11941 in `docs/comparisons/goose.md`, section 4.

@@ -291,6 +291,12 @@ removing the render-time dedup entirely instead of patching it.
 > `""` as a **success**. That package still has **zero non-test importers**
 > (verified 2026-08-03), so it is unreachable — but it is where to look first when
 > it gains one. Do not re-walk these entries until then.
+>
+> **2026-12-05: it has one.** `server/session_mcp.go` has started every session's
+> MCP servers through `tools/mcp` since 2026-10-29, and images reach the model since
+> 2026-10-31. `audio`, `resource` and `resource_link` blocks are still dropped as a
+> silent success (measured); see `docs/comparisons/opencode.md`, 2026-12-05, and todo
+> `c4ed34eb-95ed-41d2-9b2d-eadd5c7b91a3`.
 
 Two context/attachment fixes that each carry a transferable design point for inber's
 text-centric truncation + transparent-bridge model.
