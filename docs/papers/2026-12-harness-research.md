@@ -146,6 +146,41 @@ were not read.
   entry 3 asks for. Measure both together: how often a run with three straight failures
   changes approach on the next call, with and without the line. Not a defect; no todo.
 
+## 7. Models follow "an omitted field keeps its value" 77% of the time, and "an omitted field resets it" 4% ([2611.41768](https://arxiv.org/abs/2611.41768))
+
+30 November. Five preregistered models on 120 held-out families of stateful tool tasks scored
+76.2% exact under the usual rules and 49.5% when the rules were reversed. The gap sat in
+omission: on 32 families, 76.9% when leaving a field out kept it unchanged, 3.8% when leaving
+it out reset it to a default. Defining the operations and adding a rule table to the tool
+description raised accuracy under the reversed rules by 39.8 points (43.7 with worked
+examples). Read from the abstract.
+
+- **What inber should consider:** inber has no update tool, so the reset case does not arise,
+  but `memory_save` carries an unwritten rule of the same kind. Its schema offers importance
+  "0-1 (default: 0.5)" (`memory/tools.go:103`) and the code turns an explicit 0 into 0.5
+  (`:117-118`), because 0 is memory-store's mark for a forgotten memory. Measured with a
+  throwaway test: importance 0 was stored as 0.5 and the reply said only "Memory saved". Filed
+  as todo `3894ac0a-0cdb-4af5-8f30-a45514fbccf7`; the fix has to choose between refusing 0,
+  stating the rule in the description, and mapping 0 to the smallest value above it. Any later
+  inber tool that changes a stored record should say in its description what an omitted field,
+  null and an empty value each do.
+
+## 8. Shrinking old turns by code, with a way back to the raw record, solved 66 of 75 tasks against 54 for a model-written summary ([2611.16627](https://arxiv.org/abs/2611.16627))
+
+12 November. Folio keeps three levels of history: a one-line note the model writes for each
+turn, a list of every call, and the raw records. It shrinks older turns by code, not by a model
+summary, and leaves handles the agent can use to read the full records again. On 75 LOCA-bench
+tasks, all with DeepSeek-V4-Pro, Folio solved 66, the same runtime with model-written
+compaction 54, and Claude Code, Codex and SoL-Pi 49 to 59. Folio cost 2.4 times less than the
+model-written variant, and each fold took a median of 0.6 seconds. Read from the abstract.
+
+- **What inber should consider:** this is more evidence for entry 2 and for open todos
+  `a066fbc1-0cfa-4850-a308-9ef90ab1f741` and `a0eee4e7-3d36-4e2a-a832-fc8adc00b371`. inber's
+  compaction is the model-written kind, and the record it keeps for going back is the
+  summarizer's text (`conversation/summarize.go:50`, saved at `:87`), in which a tool call is
+  only its name (`conversation/message_utils.go:164-165`). Folio's gain comes from a record the
+  agent can read back whole. No new todo.
+
 **2026-12-01 run.** Two papers written up, entries 1 and 2. arXiv's API answered 403, so the listing came
 from ten abstract searches on arxiv.org, newest first: 423 papers, of which 11 abstracts were
 read. Screened, nothing to add:
@@ -306,3 +341,44 @@ dependencies. cline: notices. aider: nothing. The job's prompt still names port 
 todo search and POST (open todo `45159e82`); this run used `localhost:8160/issues/items` with a
 service principal token. One new
 todo this run, and none held back by the cap of three.
+
+**2026-12-06 run.** Two papers written up, entries 7 and 8; one new todo, `3894ac0a`, and none
+held back by the cap of three. The listing came from 35 arXiv API keyword queries over
+2026-11-06 to 2026-12-06 and the Hugging Face weekly lists for weeks 46 to 49; the newest
+paper the API returned was 2612.06322 (3 December), so 4 and 5 December are not covered.
+Abstracts read and set aside, with the near misses first: 2611.20595 (checking each tool result
+against invariants and withholding one that breaks them cut wrong answers from about 70% to
+under 2%, where a warning from the same check left 70.1% wrong; nearest inber case is the
+silent MCP success in todo `c4ed34eb`), 2611.11581 (a tool error sent as a new user turn helped
+3B to 70B open models only), 2611.22901 and 2611.14960 (stopping once the same patch has passed
+twice saved 23%, quality not shown to hold), 2611.19123 and 2611.36974 (code mode over MCP stubs
+and declared return shapes; inber has no scripted tool mode), 2612.00477 (a crash snapshot that
+keeps tool results resumes with no loss), 2611.41839, 2611.19886, 2611.22075, and 2611.07222
+2611.08865 2611.08902 2611.08905 2611.09113 2611.09798 2611.10240 2611.11571 2611.11840
+2611.12122 2611.12125 2611.12823 2611.12953 2611.13176 2611.13241 2611.13254 2611.13412
+2611.13709 2611.13960 2611.14009 2611.14320 2611.15006 2611.15223 2611.16384 2611.16526
+2611.17068 2611.17167 2611.17316 2611.17460 2611.17808 2611.19275 2611.19359 2611.19549
+2611.19764 2611.19859 2611.19960 2611.20455 2611.20711 2611.20736 2611.22511 2611.22525
+2611.22835 2611.23307 2611.23375 2611.24379 2611.24924 2611.26346 2611.29133 2611.29242
+2611.30034 2611.30621 2611.31318 2611.32884 2611.35172 2611.36134 2611.37957 2611.38055
+2611.38385 2611.38579 2611.38972 2611.39088 2611.40782 2611.40914 2611.41619 2612.00565
+2612.00940 2612.01151 2612.02283 2612.03651 2612.04727 2612.04978 2612.05202 2612.05288
+2612.06202. Anthropic's "The components of agent memory" (6 November) was read and not used.
+
+Upstream the same day. opencode #68568 is written up in `docs/comparisons/opencode.md`,
+2026-12-06, as evidence for todo `5320b48f` (a `steer_agent` message to a finished child is
+queued and starts nothing). codex #65972, #65897, #65907 and #65895 are written up in
+`docs/comparisons/codex.md`, 2026-12-06, as evidence for todo `d39c81b2` (the children cap
+counts every child a parent has had, and the model is never told the cap); #65950 and #65952
+are noted there as more of entry 5. Checked against inber code and not written up: codex
+#65872 (a PTY started in the home directory when its working directory was missing; Go's
+`exec` refuses a missing `Dir` with "chdir … no such file or directory", measured, and
+tool-store's `shell_commands` passes the directory straight through), opencode #68610
+(Responses continuation broken by a changing `max_output_tokens`; inber does not use
+`previous_response_id`), opencode #68677 and #68685 (Code Mode catalog and REPL notices; no
+scripted tool mode), opencode #68388 (audio and video read as media; inber already checks an
+image's bytes before it enters the conversation). Not checked against code: codex #65892,
+#65866, #65938, #65909, #65905, #65817, #65815, #65814, #65798, #65792 and #65797, opencode
+#68600, #68625, #68586, #68544, #68442, #68435 and #68425, goose #13668, #12105, #12104 and
+#13926. Claude Code: CHANGELOG and mods updates only. gemini-cli, cline: packaging and
+dependencies. aider: nothing.

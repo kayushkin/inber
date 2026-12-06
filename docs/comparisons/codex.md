@@ -297,3 +297,29 @@ request row (`server/server.go:380`).
   upstream fixes answer it the same way: the report is a stored row that is deleted only once
   the parent's transcript has it, and startup replays what is left. Where such a row would
   live in inber's store is part of that decision. No new todo.
+
+## 2026-12-06: the model is told its sub-agent limit, and a slot frees when the child ends
+
+[#65972](https://github.com/openai/codex/pull/65972) puts the sub-agent concurrency limit in
+the multi-agent role instructions (agents already saw how many slots were free) and says how
+to raise it; [#65897](https://github.com/openai/codex/pull/65897) and
+[#65907](https://github.com/openai/codex/pull/65907) let the user change it for the session or
+save it as a default; [#65895](https://github.com/openai/codex/pull/65895) ties each slot to a
+thread id and clears it when the thread leaves the registry, so a worker is never counted
+twice and a finished one stops counting.
+
+inber, read today: `spawn_agent`'s description (`server/spawn_tools.go:76-78`) names neither
+`MaxSpawnDepth` nor `MaxChildrenPerAgent`, so the model learns a limit only from the error
+(`server/spawn.go:191`). The children count is `len(parent.Children)` (`:188`), a list that is
+appended (`:313`) and never pruned, so it counts every child the session has had since the
+process loaded it, not the ones still working.
+
+- **What inber should consider:** open todo `d39c81b2-7c05-47a2-9b92-5ef11e0ef88e` and
+  `docs/comparisons/agentic-design-patterns.md` (around line 10802) already leave open whether
+  this is a concurrency cap or a lifetime cap. Codex's answer is a concurrency cap the model can
+  see. Whichever the todo picks, the description should state the limit, since a
+  limit the model cannot see shows up only as a failed call.
+  [#65950](https://github.com/openai/codex/pull/65950) and
+  [#65952](https://github.com/openai/codex/pull/65952) (environment details and the
+  `request_user_input` schema moved behind a lookup) are more evidence for section 5 of
+  `docs/papers/2026-12-harness-research.md`. No new todo.

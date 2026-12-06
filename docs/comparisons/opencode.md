@@ -1463,3 +1463,26 @@ inber, read and measured today:
   vanishing. What each kind becomes is the fix's choice: an embedded text resource can carry
   its text, and a blob, an audio clip or a link can at least be named by type and URI, the
   metadata rule from goose #11941 in `docs/comparisons/goose.md`, section 4.
+
+## 2026-12-06: a follow-up sent to a child that just finished starts a new run
+
+[#68568](https://github.com/anomalyco/opencode/pull/68568): a `subagent` call to a child whose
+last step had just ended saw the child as still active and joined the run that was finishing,
+so the follow-up's job was never tracked and the parent never got its report. Now the call
+waits for the old run to settle and then starts a new one.
+
+inber, read today: a child stays in the live map, idle, after its task
+(`server/spawn.go:349-470` releases nothing), so `steer_agent` reaches it. `Session.deliver`
+finds no turn running and appends the message to `pendingMessages`
+(`server/session.go:309-316`), nothing starts a turn, and the tool tells the parent "It will be
+delivered at the start of that session's next turn" (`server/spawn_tools.go:56`). No turn comes
+unless someone else writes to the child, so the parent waits for a report that never arrives.
+The race opencode fixed cannot happen here, because the status test and the queue append are
+one act under `s.mu`; what is left is that a queued message starts nothing.
+
+- **What inber should consider:** this is decision 3 of open todo
+  `5320b48f-3ddb-472d-b740-747211b78aab` (should a queued message start a turn). opencode
+  answers it yes for a follow-up to a child. In inber the narrow version is `steer_agent` on an
+  idle child: start a turn and report its result as `deliverResult` does, refuse with "the child
+  has finished", or leave it queued and say so honestly. Which one is that todo's choice. No new
+  todo.
