@@ -323,3 +323,33 @@ process loaded it, not the ones still working.
   [#65952](https://github.com/openai/codex/pull/65952) (environment details and the
   `request_user_input` schema moved behind a lookup) are more evidence for section 5 of
   `docs/papers/2026-12-harness-research.md`. No new todo.
+
+## 2026-12-07: the model looks up its sub-agent choices, and is told when they change
+
+[#66068](https://github.com/openai/codex/pull/66068) adds `list_agent_models`, an argument-free
+tool that lists the models a `spawn_agent` call may name, with their reasoning efforts, read
+from the current catalog. [#66163](https://github.com/openai/codex/pull/66163) compares that
+list before each request and, when a catalog refresh has changed it, adds a developer message
+telling the agent to look again before it picks.
+[#66170](https://github.com/openai/codex/pull/66170) adds a flag that keeps the catalog out of
+the context and out of `spawn_agent`'s description.
+
+inber, read today: `spawn_agent` lists the agent names in its `agent` parameter
+(`server/spawn_tools.go:71-72`), built once when the session is created
+(`server/session_creation.go:178`). The spawn itself checks the live map
+(`server/server.go:219`), which `PATCH /api/agents/config` replaces with a fresh read of
+agent-store (`server/api_agent_config.go:197`, `:209`). After such a PATCH, a session built
+earlier offers a list that disagrees with what spawn accepts: an agent removed from
+agent-store is still offered and refused as "unknown agent", and one added since is accepted
+but never offered. The `model` parameter says only "Model override (optional)"
+(`server/spawn_tools.go:90-93`), and an unknown name goes out under a guessed provider (open
+todo `7ec4c2da-7426-41ab-bf52-af74c8e50218`).
+
+- **What inber should consider:** the list sits in the cached tools block, so rebuilding it
+  each turn would change the cached prefix whenever the roster changes. Codex keeps the list
+  fixed and says when it has gone stale; inber could compare the roster a session was built
+  with to the live one before each turn and add one line when they differ, and offer model
+  choices the same way, by lookup rather than in the description. The reload writes the map
+  with no lock (open todo `aace7fc1-7146-43f9-9836-77706afbff8e`). Not filed: the mismatch
+  needs an agent-store change followed by that PATCH, and the fix is the choice above. No new
+  todo.

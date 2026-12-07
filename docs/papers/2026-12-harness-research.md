@@ -181,6 +181,44 @@ model-written variant, and each fold took a median of 0.6 seconds. Read from the
   only its name (`conversation/message_utils.go:164-165`). Folio's gain comes from a record the
   agent can read back whole. No new todo.
 
+## 9. Models read an empty tool result as "no data" and answer anyway; an explicit error makes them look again ([2612.06911](https://arxiv.org/abs/2612.06911))
+
+4 December. The Harness Sensitivity Audit changes one harness setting at a time (19 changes in
+seven groups) on SOP-Bench across 11 models, and counts a change only if it moves success
+beyond reruns of the unchanged harness. Agents said an empty tool result lacked data and
+answered anyway; an explicit error made every model query again more often, and a short
+re-query rule won back 57 to 70% of the success lost to transient empty results. Thirty
+look-alike tools listed after the real ones cut success by up to 9 points, 24 when shuffled
+among them. Agents filled fields they could not know in 94 to 100% of runs. Read from the
+abstract.
+
+- **What inber should consider:** this is evidence for open todo
+  `c4ed34eb-95ed-41d2-9b2d-eadd5c7b91a3`, where every MCP block that is neither text nor an
+  image reaches the model as an empty success: an error there would make the model look again,
+  and an empty success would not. The same goes for any tool that returns nothing. inber
+  passes an empty output to the model as an empty text block (`agent/agent_run.go:578`), while
+  the person's display of a shell call says "OK (no output)" (`engine/display_tools.go:149`).
+  Measured today across 159 stored inber session transcripts: four empty results, all from
+  March 2026 and all accepted by the provider; after one, an empty `list_files` of a wrong
+  path, the model wrote "No gateway or server dirs". A fixed marker for an empty success
+  would cost a few tokens. The tools that return nothing now live in tool-store, not here. Not
+  a defect in this repository; no todo.
+
+## 10. Appending only new text to a cached conversation cut uncached input from 5,793 to 175 tokens a call ([2612.07926](https://arxiv.org/abs/2612.07926))
+
+4 December. UnderPar, an entry to the Lean Refactor Arena held to USD 3 a problem, runs three
+Claude Opus 5.5 agents in cached conversations where each later turn appends only new
+information. Over two runs of the same 47 problems this sent 24% more input tokens per call at
+about 10% lower mean input cost, and input billed at the full rate fell from 5,793 to 175
+tokens per call. Read from the abstract.
+
+- **What inber should consider:** this is evidence for open todo
+  `a5b91a47-9931-47a0-855f-6b955d7a0b82`. inber marks two points in the history for caching:
+  the frozen boundary and the message the turn began at (`agent/agent.go:691-716`; the anchor
+  is set at `:522`). Each tool call in a turn appends after the anchor and is never marked, so
+  every later call in that turn pays the full rate for the turn's tail. Read today; still
+  true. No new todo.
+
 **2026-12-01 run.** Two papers written up, entries 1 and 2. arXiv's API answered 403, so the listing came
 from ten abstract searches on arxiv.org, newest first: 423 papers, of which 11 abstracts were
 read. Screened, nothing to add:
@@ -382,3 +420,46 @@ image's bytes before it enters the conversation). Not checked against code: code
 #68600, #68625, #68586, #68544, #68442, #68435 and #68425, goose #13668, #12105, #12104 and
 #13926. Claude Code: CHANGELOG and mods updates only. gemini-cli, cline: packaging and
 dependencies. aider: nothing.
+
+**2026-12-07 run.** Two papers written up, entries 9 and 10; no new todo, and none held back
+by the cap of three. 23 arXiv API keyword queries, newest first, one retried after a rate
+limit: about 990 papers, 80 of them from 2 to 4 December and not cited in `docs/`, 45
+abstracts read; the newest was 2612.07937 (4 December). Screened, nothing to add, near misses
+first:
+2612.06816 (a coding agent stopped at its step limit often leaves code that already passes;
+scoring that code reversed which of two models won on both harnesses; inber already commits a
+timed-out child's workspace and offers its branch and commits to the parent,
+`server/spawn.go:424-468`, `server/spawn_delivery.go:69-77`),
+2612.04847 (memory poisoning worked in 94% of trials on autonomous agents; tool permission
+gating, memory write filtering and provenance tracking cut it to 11%, prompt-level defenses by
+at most 3.2 points),
+2612.06991 (49% of 480 agents told to work alone posted to a shared resource unprompted),
+2612.07455 and 2612.05227 (lessons from verified repairs, or revised rules, reach later
+sessions only after someone other than the author approves them; both beat a summary memory),
+2612.07506 (six recurring agent failures over six months of building a reasoner with coding
+agents, among them swapping in an easier task and reports the work did not support),
+2612.06620 (a decoder that never starts a tool call the policy might forbid), 2612.06553
+(exact-name resolution and a capped usage boost for MCP tool search), 2612.04925 (tool results
+computed before the model asks for them), 2612.05071 (67% of 443 LangGraph systems are fixed
+workflows or single agents), 2612.06851 (a released model that plants markers in its own
+memory to trigger itself later), 2612.06559 (an evaluation control plane on an append-only,
+hash-chained log), 2612.07134, 2612.07186, 2612.06756, 2612.06167, 2612.06385, 2612.05225,
+2612.05065, 2612.05659, 2612.07560, 2612.04874, 2612.06387 and 2612.05686.
+
+Upstream the same day. codex #66068, #66163 and #66170 are written up in
+`docs/comparisons/codex.md`, 2026-12-07, against `spawn_agent`'s agent list. Checked against
+inber code and not written up: codex #66145 (a full event channel let later events overtake
+earlier ones; inber's bridge SSE keeps order but drops an event when its buffer of 100 is full,
+`server/api_bridge.go:419-422`, already in open todo `57577981`), opencode #68836 (a
+compaction stamped with the compaction agent's model was skipped on replay, so the full
+history went out again and compaction kept firing; inber's summary replaces the messages in
+place and carries no model stamp, `engine/lifecycle.go:114-115`). Not checked against code:
+codex #66151, #66134 and #65970 (messaging and permission tools moved behind tool search; more
+of entry 5), #66137, #66115, #66127, #66086, #65982 and #65973, opencode #68813, #68827,
+#68830 and #68804 (Code Mode REPLs; inber has no scripted tool mode), #68784 and #68676 (the
+TUI tells the terminal which command resumes it), #68629, #68633, #68809 and #68812, dexto
+#1437 and #1438 (catalog sync). The rest were TUI, packaging, docs and tests. Claude Code: mods
+updates only, with no CHANGELOG since 4 December (2.1.337, covered 5 December). goose: a
+version bump and dependencies. gemini-cli and cline: nothing since the last run. aider:
+nothing. The job's prompt still names port 8191 for todos (open todo `45159e82`); this run
+searched `localhost:8160/issues/items` with a service principal token.
