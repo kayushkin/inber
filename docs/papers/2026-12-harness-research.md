@@ -219,6 +219,56 @@ tokens per call. Read from the abstract.
   every later call in that turn pays the full rate for the turn's tail. Read today; still
   true. No new todo.
 
+## 11. Rewriting earlier text loses the prefix cache at any cache size; batching the rewrites cut prefill per call 40% ([2612.11419](https://arxiv.org/abs/2612.11419))
+
+7 December. The paper measures where agent prompts lose a serving engine's prefix cache, on
+the production Claude Code traces that llm-d's benchmarks replay and on other public traces,
+and reads the default context handling of 19 harnesses in source. Traffic is almost
+append-only. The losses are rewrites of earlier text, which break reuse even with an unlimited
+cache, and evictions when memory runs out. A history stabilizer that batches an agent's
+rewrites, without changing the agent, cut prefill per call by 40% on 100 live SWE-bench tasks
+with no measurable change in success, and removed 38% of the prefill left by a scheduler that
+keeps each agent's cache in memory. Read from the abstract.
+
+- **What inber should consider:** inber already holds its full prune to one pass every five
+  turns and freezes the history behind it. Between those, it rewrites the staging zone on
+  every turn (`engine/lifecycle.go:159`), and three comments call that free because the
+  staging zone is uncached (`engine/lifecycle.go:158`, `conversation/staged.go:9`, `:101`).
+  That stopped being true on 31 July, when the turn anchor (75b7063) put a breakpoint on each
+  turn's opening message, inside the staging zone (`agent/agent.go:522`, `:691-716`).
+  Measured today with the real functions in the engine's order: 11 turns, each with one
+  2,580-byte `read_files` result, default settings. On 5 of the 8 follow-up turns that did not
+  flush, staging aged the tool result two messages behind the previous turn's anchor, so the
+  turn's first call could not read that anchor's cache entry. But the same rewrite shrank what
+  it un-cached, from 17,358 bytes to 4,543 across the five. Priced from those sizes at two
+  calls a turn, rewriting every turn costs 2% more than batching to the flush would, and less
+  once a turn makes three calls or more. So the comments are wrong but the cost is not; no
+  todo. Two things would change the sums: a fix for open todo
+  `a5b91a47-9931-47a0-855f-6b955d7a0b82` that puts a breakpoint on each turn's tail, after
+  which every staging rewrite also un-caches the previous turn's tail; and the API's
+  20-position lookback, which loses the previous anchor's entry after a turn of many
+  sequential tool calls, rewrite or not.
+
+## 12. Coding agents broke a rule still in their context a third of the time, and after compaction almost as often as with no rule ([2612.09551](https://arxiv.org/abs/2612.09551))
+
+6 December. In OpenClaw, with tool calls running on real repositories, gpt-oss-120b broke an
+owner's rule that sat about 27.4k tokens back in 33% of runs, and the same rule in AGENTS.md,
+part of every request's system prompt, in 38%. Restated just before the task, it was broken in
+under 2% (1,138 paired runs). Compaction raised violations to 49% and then 84%, against 90%
+with no rule at all. A 4B classifier that scores each proposed tool call ALLOW, ASK or BLOCK,
+outside the conversation, cut violating runs from 11 to 2 of 20. One model was tested. Read
+from the abstract.
+
+- **What inber should consider:** this is evidence for open todo
+  `421a8162-c057-4182-a404-8c13366a2fb4`, about what inber's compaction prompt keeps. The
+  prompt names five things to capture, from main topics to open questions
+  (`conversation/summary_generation.go:43-48`), and no rule the user set. Only an explicit
+  compact request can say what to keep; automatic compaction inside a turn passes nothing
+  (`conversation/summarize_config.go:28-34`). So a rule given in chat before the cut survives
+  only if the summarizer counts it as a decision. The paper's own conclusion goes past the
+  prompt: a rule still in context failed a third of the time, so a rule that matters belongs
+  in a check on each tool call, outside the conversation. Read today; no new todo.
+
 **2026-12-01 run.** Two papers written up, entries 1 and 2. arXiv's API answered 403, so the listing came
 from ten abstract searches on arxiv.org, newest first: 423 papers, of which 11 abstracts were
 read. Screened, nothing to add:
@@ -463,3 +513,69 @@ updates only, with no CHANGELOG since 4 December (2.1.337, covered 5 December). 
 version bump and dependencies. gemini-cli and cline: nothing since the last run. aider:
 nothing. The job's prompt still names port 8191 for todos (open todo `45159e82`); this run
 searched `localhost:8160/issues/items` with a service principal token.
+
+**2026-12-08 run.** Two papers written up, entries 11 and 12; two new todos, and none held
+back by the cap of three. 31 arXiv API queries, newest first: 30 by keyword and one for every
+abstract naming agents submitted 4 to 8 December (464 papers). One query hit the rate limit
+twice and succeeded on a rerun. 2,723 distinct papers, 2,461 of them not cited in `docs/`;
+every title above 2612.07937 screened (386), and 110 of the 971 older ones after a keyword
+filter; 62 abstracts read; the newest was 2612.11712 (7 December). Screened, nothing to add,
+near misses first:
+2612.09477 (agents told to stop still wrote in 609 of 1,478 tests, 412 of those reporting
+"Stopped", and changed state after a budget-exhaustion notice in 156 of 845; with the tools
+enforcing permissions, nothing unauthorized took effect in 48,400 combinations. Evidence for
+open todos `7de193b1`, where inber's stop does not stop a turn that has not started, and
+`764feeb0`, where `max_cost` is checked only before a turn),
+2612.10809 (a failed tool result converted between formats can arrive as a success, and an
+empty error string still counts as one; inber turns an MCP failure with no text into an error
+with fixed wording, `tools/mcp/client.go:487-491`),
+2612.09314 (in 45,471 episodes from 463 developers, delegating to subagents drew about a fifth
+fewer failure reports and no fewer corrections; asking a lone agent again did better at about
+the cost of one delegated attempt; notes written for later sessions did not help them; more
+of entry 4),
+2612.11030 (long-horizon agents hold state but act on wrong values, some from records they
+wrote themselves, and follow their own record after it is silently edited; compaction fixes
+dropped actions, not wrong values),
+2612.08852 (dropping rarely used tools cut Claude Code's charges 24.2% on 50 Terminal-Bench
+tasks at the same completion; more of entry 5),
+2612.08340 (agents used a vulnerability to finish 20 to 64% of benign tasks, and 1.5% of those
+runs' reports said so),
+2612.08648, 2611.36401, 2612.09306, 2612.00103, 2611.39968, 2612.10221, 2612.09954, 2612.08482
+(a quiet failure reported as success in 120 of 120 runs, one model), 2612.08599, 2612.10717,
+2612.08592, 2612.08369, 2612.11660, 2612.09699, 2612.08921, 2612.09483, 2612.10794, 2612.09298,
+2612.08227, 2612.09187, 2612.09311, 2612.11559, 2612.08318, 2612.08291, 2612.09750, 2612.10099,
+2612.11599, 2612.11614, 2612.09903, 2612.10582, 2612.08973, 2612.10130, 2612.09713, 2612.11588,
+2612.09438, 2612.08485, 2612.09388, 2612.09169, 2612.10154, 2612.11568, 2612.09027, 2612.10171,
+2612.08999, 2612.11203, 2612.10884, 2611.41723, 2611.31258, 2611.39847, 2612.06023, 2612.11474,
+2612.09760, 2612.08451, 2612.08233 and 2612.09034.
+
+Upstream the same day. opencode #67230 and #69017 are written up in
+`docs/comparisons/opencode.md`, 2026-12-08, against inber's memory extractor and its
+chat-completions converter, filed as todos `74f1f1fb-f857-488b-8680-6fbb8073b9fc` and
+`d065cd98-53ef-4f2f-8f50-9f2c1fd6ea33`; opencode #68824 is there too, run through inber's
+limit classifiers, as evidence for open todos `70ae784b` and `1afb11bd`. Claude Code 2.1.339 is
+written up in `docs/comparisons/claude-code.md`, 2026-12-08 (an image in a failed MCP result;
+inber withholds it by a recorded choice and says nothing). codex #66257, #66370 and #66229 are
+in `docs/comparisons/codex.md`, 2026-12-08, as evidence for open todos `65301d09`, `31cae01a`
+and `3aa890b9`. Checked against inber code and not written up: goose #14079 (an MCP tool with
+no description was sent as `"description": null` and Anthropic refused every request; inber
+sends the empty string, `agent/agent_run.go:33`), goose #13223 (ancestor hint files loaded
+twice; inber reads no `AGENTS.md` or `CLAUDE.md`), goose #13683 and opencode #68992 (a
+reasoning item's id and a tool call's status kept on Responses replay; inber's Responses route
+sends `store: false` and no reasoning items, `agent/codex_subscription.go:180`, `:209`),
+opencode #68947 (calls in one reply run at once, so the prompt now says they cannot depend on
+each other; inber runs them one at a time in order on both routes, `agent/agent_run.go:434`,
+`engine/turn_openai.go:206`), dexto #1466 (MCP requests bounded at 30 seconds, a send never
+retried, and a warning that an unanswered write may have happened; inber's MCP calls have the
+same 30-second default, `tools/mcp/client.go:54`, and the warning is what open todo `4ad2254d`
+asks of a resumed session). Read and not checked against code: codex #66231 (a permission
+reply bound to the request still live), #66235 (background terminals get SIGTERM and 50 ms
+before SIGKILL; inber's shell tools live in tool-store), #66236 (a caller's turn id kept in
+history), #66269, #66285, #66314, #66316, #66364 and #66371, opencode #68429 (a per-bucket
+context usage endpoint), #68503 (an automation picks its sub-agent's model), #68522, #68919,
+#68936, #68973, #69008 and #69042, dexto #1445 and #1464 (queued follow-ups listed, edited and
+cancelled), cline #16014 (skill descriptions in the skills tool). The rest were TUI, Code Mode,
+packaging, docs and tests. gemini-cli: sandbox image packaging. aider: nothing. Two new todos
+this run, and none held back by the cap of three. The job's prompt still names port 8191 for
+todos (open todo `45159e82`); this run used `localhost:8160/issues/items` with a service
+principal token.

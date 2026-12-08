@@ -353,3 +353,33 @@ todo `7ec4c2da-7426-41ab-bf52-af74c8e50218`).
   with no lock (open todo `aace7fc1-7146-43f9-9836-77706afbff8e`). Not filed: the mismatch
   needs an agent-store change followed by that PATCH, and the fix is the choice above. No new
   todo.
+
+## 2026-12-08: a parent can narrow what its child may use, and the grant survives a resume
+
+[#66257](https://github.com/openai/codex/pull/66257) adds `environment_ids` to `spawn_agent`.
+The parent names which of its execution environments the child may use, an empty list grants
+none, and the grant holds for the child's later turns and for its own children. It is saved at
+spawn and restored on resume.
+
+inber's `spawn_agent` takes `agent`, `task`, `model`, `fork` and `timeout_seconds`
+(`server/spawn_tools.go:75-103`), so a parent cannot narrow its child. A session's own disabled
+tools have been saved beside its transcript and put back when it is rebuilt since 25 September
+(`server/session_creation.go:488`, `session/disabled_tools.go`). Whether a fork or a spawn
+inherits its parent's set is still open, because it turns on whether the set is a containment
+boundary or a behavior setting (todo `65301d09`). codex answers that question for its grant: it
+binds the child and the child's own children.
+
+Two more are evidence for open todos. [#66370](https://github.com/openai/codex/pull/66370)
+writes a scheduled run's prompt, which reached the turn only as context, into the turn's
+history, so a reloaded turn shows what it answered; inber's mid-turn injected message never
+enters `session.jsonl`, whose only user writes are a turn's input (`engine/engine.go:278`,
+`engine/lifecycle.go:286`; todo `31cae01a`). [#66229](https://github.com/openai/codex/pull/66229)
+folds its list of command sessions, which repeated an explanation and a status for each one,
+into one line of the model's context; inber's fleet status writes a line, and a task line, for
+each other live session into every turn's context (`engine/fleet_status.go:14-54`,
+`engine/turn_prompt.go:136`; todo `3aa890b9`).
+
+- **What inber should consider:** codex's grant is evidence for the containment reading in todo
+  `65301d09`: a narrowing the parent chose binds every descendant and survives a resume. Letting
+  a parent narrow a child's tools at spawn is a feature to weigh with that decision, not a
+  defect. No new todo.

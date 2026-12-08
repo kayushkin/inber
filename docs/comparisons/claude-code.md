@@ -1237,3 +1237,30 @@ reply that hits the output limit before any text ends the turn as an error and i
   sent; or read the empty string as `{}` and refuse the rest. The first is the loudest and
   costs a turn for a mistake the model could have fixed. No todo: the fault is in the code,
   and its cost on a live provider is unmeasured.
+
+## Harness-watch — 2026-12-08 (CC 2.1.339): an image in a failed MCP result now reaches the model
+
+[`ce0c9955`](https://github.com/anthropics/claude-code/commit/ce0c9955) adds 2.1.339 to the
+changelog, about 125 lines. One line bears on inber's code: "Fixed MCP prompt commands
+splitting quoted arguments, and Claude not seeing images in failed MCP tool results."
+
+inber drops such an image on purpose, in two places: the MCP client skips an image when the
+result says `isError` (`tools/mcp/client.go:463-465`), and the turn loop builds an error result
+from text alone (`agent/agent_run.go:524`). Commit `188f6077` chose it ("A failed call attaches
+nothing") and a test holds it (`tools/mcp/image_content_test.go:48`). What is missing is the
+notice. An image withheld from a successful result gets a line telling the model, so that it
+"does not read the text as describing a picture it was shown" (`tools/mcp/client.go:470-475`,
+`:481-483`). An image withheld from a failed result gets no line and no log, so a server's "see
+the screenshot" points at nothing.
+
+Four more lines were checked against inber. A Stop hook was handed an earlier turn's reply when
+a turn ended with no text: inber's report from a child is the final reply's text
+(`server/spawn.go:395`), and an empty final reply ends the turn as an error
+(`agent/agent.go:608-611`), so no stale text is handed on. Claude was not told when a message to
+another session was lost because that session ended first: open todo `5320b48f`. Claude started
+a reply by itself after Stop, and a 2.1.337 fix was reverted for the same cause: open todo
+`27dcb8e6`. Worktrees were removed just after work was saved in them: open todo `c96de327`.
+
+- **What inber should consider:** decide whether a failed MCP call's image reaches the model,
+  as it now does in Claude Code, or stays withheld with a line saying so. No todo: dropping the
+  image was a recorded choice, and whether to say so is part of the same choice.

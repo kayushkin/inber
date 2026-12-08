@@ -1486,3 +1486,50 @@ one act under `s.mu`; what is left is that a queued message starts nothing.
   idle child: start a turn and report its result as `deliverResult` does, refuse with "the child
   has finished", or leave it queued and say so honestly. Which one is that todo's choice. No new
   todo.
+
+## 2026-12-08: a memory pass that kept only the head of each message, and an assistant message with nothing in it
+
+[#67230](https://github.com/anomalyco/opencode/pull/67230) fixes four faults in opencode's
+daily memory pass. One is inber's too: a message over 4,000 characters was cut to its head, so
+the assistant's conclusions were lost. It now keeps the first 1,500 and the last 2,500.
+
+inber, measured today, keeps far less. Its extractor runs after every turn and is on by default
+(`engine/turn_postprocess.go:33-44`). The prompt is capped at 500 estimated tokens, the
+instructions alone come to 394, and the 106 left become 424 bytes
+(`conversation/extract.go:64-70`), while only an exchange of about 600 bytes or more is read at
+all (`:43`). So every exchange the extractor reads is cut to its first 424 bytes, request first.
+In a throwaway test against a fake API, a 63-byte request with a 982-byte reply arrived as 427
+bytes holding 342 of the reply and not its conclusion; a 536-byte request arrived with none of
+the reply. The 16 extraction memories on this host, all from the evening of 4 April (Pacific),
+read as requests ("User reported a bug where the usage page on the dash is displaying blank and
+needs investigation and fix"); none records what was found. Filed as todo
+`74f1f1fb-f857-488b-8680-6fbb8073b9fc`.
+
+[#69017](https://github.com/anomalyco/opencode/pull/69017): Workers AI refuses an assistant
+message whose `content` is `null`, so there the step after every tool call failed. opencode now
+sends `""`.
+
+inber's chat-completions route sends a message with even less in it. The converter drops
+Anthropic-made tool calls and their results (`agent/openai_conversion.go:115-118`, `:152-155`)
+and keeps the assistant message whatever is left (`:132-141`). Run today on a session that
+called one tool on Anthropic: five messages went in and four came out, the second
+`{"role":"assistant"}` with neither content nor tool calls, the third another assistant
+message. OpenAI's reference makes `content` required unless `tool_calls` is present; no
+provider's answer was measured. The Responses route drops such a message
+(`agent/codex_subscription.go:172`), and todo `b0f47ede` fixed the same shape going the other
+way. Filed as todo `d065cd98-53ef-4f2f-8f50-9f2c1fd6ea33`.
+
+[#68824](https://github.com/anomalyco/opencode/pull/68824) names refusals for too many images or
+PDFs, and five more ways providers word a refusal for size in bytes, and recovers from both by
+trimming the oldest media. Run today through inber's two classifiers (`agent/agent.go:111-160`):
+two of the five byte wordings match, and none of the three image or PDF count wordings tried
+("too many images in request (max 32)", "Image count exceeds limit: 101 (max: 100)", "Too many
+PDFs in request: 6 > 3") matches either, so such a refusal takes the default branch and is
+recorded as a fault of the model.
+Evidence for open todos `70ae784b` and `1afb11bd`; no new todo.
+
+- **What inber should consider:** each filed todo leaves its choice to the fix: how large the
+  extraction budget is and which part of an exchange it keeps; whether the empty message is
+  dropped, marked, or replaced by the tool pairs as text. For #68824, add the count wordings
+  only together with what todo `1afb11bd` decides to do with the images: naming the refusal
+  stops the model being marked down, but with nothing shed every later turn fails the same way.
