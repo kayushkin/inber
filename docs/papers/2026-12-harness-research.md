@@ -269,6 +269,69 @@ from the abstract.
   prompt: a rule still in context failed a third of the time, so a rule that matters belongs
   in a check on each tool call, outside the conversation. Read today; no new todo.
 
+## 13. Four harness faults billed a production agent again for context it had paid for, and one number per turn finds them ([2612.11850](https://arxiv.org/abs/2612.11850))
+
+7 December. The authors measure what their own terminal coding agent's harness does to cost,
+over 504 test-graded multi-turn sessions on Claude models. Four faults each re-billed context
+already paid for. D1, a request setting that changed between turns: the harness picked the
+effort level again each turn, and cache writes per 8-turn Opus 5 session fell from 232k tokens
+to 44k once it stopped; against the API, changing a thinking budget from 2048 to 4096 wrote an
+11,776-token prompt again. D2, a tool that joined the tool list on turn 2: the first call of
+turn 2 wrote 44-58k tokens, and 3.3k after the fix. D3, a system prompt built from an
+instruction file the agent itself edits, 8 or 9 times a session: 110-200k tokens written per
+resumed turn, and 2-33k with the system prompt pinned for the session. D4, an uncached tail:
+notes added to old tool results took the breakpoint off the newest message, and fresh input
+per 12-turn session fell from 31-59k tokens to 0.2k. The paper's test for the first three is
+its shortfall rule: the first call of a turn should read from cache nearly all of the previous
+turn's last prompt, and a gap of more than 5k tokens and 10% means something rewrote it. That
+rule flagged 29 of the 31 sessions that had D2; the simpler rule, that the cache read never
+drops, flagged one. D4 shows as fresh input, not as a shortfall. On prompt growth: what the
+model wrote comes back whole on later calls, thinking included, and tool output costs 0.39
+tokens a character for file reads, 0.44 for grep and 0.49 for shell, so a 50,000-character
+test log is about 25,000 tokens carried to the end of the session. Replacing each test run over
+1,500 characters with a digest made by code, and capping any kept output at 8,000 characters,
+cut kept tool output from 925k characters to 183k. With prompts and tests held fixed, the
+changes cut the cost of a twelve-turn session 51% on Opus 5.5 and 28% on Sonnet 5.5, and
+dropping effort from high to medium cut 17-40%. Read from the paper's text.
+
+- **What inber should consider:** each fault has a counterpart here that is already on file.
+  D4 is open todo `a5b91a47`, where the message breakpoints stand still within a turn. D3 is
+  `21473046` and `d23b4a8b`, where the cached system prefix is rebuilt from the user's
+  message, a clock and a turn counter. D2 is `8754300f`, a call that drops the tools block,
+  and any change to a session's disabled tools part way through. D1 is an effort change
+  through the bridge part way through a session, which changes the thinking budget and so buys
+  the conversation again once. What inber lacks is the paper's measurement. It has the usage
+  of every API call in a turn (`result.APICalls`), stores only the turn's totals, and reports
+  one case, a call that withheld tools (`engine/turn_postprocess.go:108-120`). Logging two
+  numbers for each turn's first call, the cache read and the size of the previous turn's last
+  prompt, would show D1 to D3 as they happen, and the fresh input of each later call would
+  show D4. That is the evidence `a5b91a47` says is missing. No new todo: it is a measurement
+  to add with that fix, not a defect.
+
+## 14. Half of a coding session is the user thinking, and reuse falls off with the gap ([2612.11778](https://arxiv.org/abs/2612.11778))
+
+Submitted 20 November, listed in December. 3.7 months of production traffic from one inference
+service: 209B input tokens, 12K sessions, 13 agent harnesses. The time between a reply and the
+user's next prompt is 50.3% of session time; tools take 21.7%, decoding 18.1% and prefill
+9.9%. Prefix reuse is high when requests arrive within a minute, falls to about 58% for gaps of
+15 to 30 minutes and to 18% past an hour, and a 15-minute cache lifetime catches most of the
+reuse there is. 84.5% of requests make one tool call, and subagents appear in 10.4% of
+sessions. Context does not only grow: 4.0% of requests change earlier context, in 56.4% of
+sessions, and with a cache that never expires those changes account for 62% of newly prefilled
+tokens. System-prompt rewrites occur in 20.3% of sessions. Removing the changes that shrink
+context does not pay: under a 15-minute lifetime it raises prefill and cost by up to 10%. Read
+from the paper's text.
+
+- **What inber should consider:** every breakpoint inber sets has the default 5-minute
+  lifetime, and no request asks for the 1-hour one. Measured today from inber's request log,
+  the gap between one request and the next in the same session: 169 gaps, 34% under a minute,
+  33% from 1 to 5 minutes, 12% from 5 to 15, 9% from 15 to 60, and 12% longer. So about a
+  fifth of the follow-ups (21%) came after the 5-minute cache had lapsed and within the hour
+  the longer lifetime covers. The sample is thin: the gaps come from 2 sessions, and the log
+  ends on 31 October. A 1-hour write costs twice the base input price against 1.25 times for a
+  5-minute one, so whether it pays turns on how many writes are read again, which is the
+  per-turn number entry 13 asks for. Measure first; no new todo.
+
 **2026-12-01 run.** Two papers written up, entries 1 and 2. arXiv's API answered 403, so the listing came
 from ten abstract searches on arxiv.org, newest first: 423 papers, of which 11 abstracts were
 read. Screened, nothing to add:
@@ -579,3 +642,64 @@ packaging, docs and tests. gemini-cli: sandbox image packaging. aider: nothing. 
 this run, and none held back by the cap of three. The job's prompt still names port 8191 for
 todos (open todo `45159e82`); this run used `localhost:8160/issues/items` with a service
 principal token.
+
+**2026-12-09 run.** Two papers written up, entries 13 and 14; three new todos, and none held
+back by the cap of three. 12 arXiv API queries by keyword, the newest 100 of each: 719 distinct
+papers submitted since 9 November, 552 of them not cited in `docs/`. Every title from
+2612.11400 up was screened (47), and 304 of the 505 older ones after a keyword filter; 12
+abstracts were read, and two papers in full; the newest was 2612.13684 (8 December). Screened,
+nothing to add, near misses first:
+2612.12493 (Context Bookmarking: a compressed context keeps a fixed pointer for each
+observation it removed, so the original can be fetched back exactly; evidence for open todos
+`a066fbc1`, where inber's archive keeps under 1% of the bytes it says it kept, and `a0eee4e7`),
+2612.12229 (coding agents met 38.4% to 52.5% of the process requirements set for their work,
+such as reproducing a bug before editing; more of entry 12),
+2612.13381 (poisoned memories traced and removed as a group, not one record at a time; inber
+cannot say which memories a turn used, open todo `d160b025`, and still serves a forgotten one,
+`a79846dd`),
+2612.12523 (a tool list pruned on each turn "can break provider prefix caching"; the D2 of
+entry 13),
+2612.11767 (110 test designs for what an agent did, not what it says it did),
+2612.13150, 2612.11982, 2612.12725, 2612.12854 and 2612.13153.
+
+Upstream the same day. opencode #69259 is written up in `docs/comparisons/opencode.md`,
+2026-12-09, against inber's turn loop, where a reply stopped with `refusal` is stored before
+its stop reason is read, filed as todo `08ed012c-21ff-4dc4-a545-9f27d7b93c12`. opencode #69016
+is there too, against the thinking setting, under open todos `c0947fcd` and `79b8f9e5`, and
+#69149 as evidence for `70ae784b`. cline #15340, #16006 and #15551 are in
+`docs/comparisons/cline.md`, 2026-12-09, as evidence for open todos `a5b91a47` and `a0eee4e7`.
+codex #66464, #66469, #66531, #66480, #66435 and #66604 are in `docs/comparisons/codex.md`,
+2026-12-09, as evidence for `4ad2254d`, `1afb11bd`, `b3ef9c69`, `d1e28770` and `d9af91f9`.
+Claude Code 2.1.340 is in `docs/comparisons/claude-code.md`, 2026-12-09, as evidence for
+`5320b48f` and `08f50e1f`.
+
+Two more todos came from reading inber's own code, not from an upstream change. Every MCP tool
+call decodes the model's input into a map and encodes it again (`tools/mcp/client.go:418-420`,
+`:360`), so each number passes through float64. Run today against a fake server on a pipe:
+`"channel_id":1234567890123456789` arrived as `1234567890123456800` and
+`"message_id":9007199254740993` as `9007199254740992`, with no error. This is entry 1's fault
+at a third site, and the call needs no `then` and no sideband field. Filed as todo
+`08df6352-eebd-49a5-8798-9d53869a0917`; it was found while reading the client against dexto
+#1466. The second is this job's own report, which is cut short: the script asks GitHub for
+seven days of commits and reads one page of 50 (`scripts/harness-watch.sh:67`). Counted today,
+codex had 385 commits in the window and opencode 580, so the report reached back about 15 and
+16.5 hours. If the last run began at the same hour, 36 codex and 85 opencode commits from the
+day between were in neither report. Filed as todo `1a9deb57-0c43-48e4-8201-dba80270e291`.
+Until that is fixed, "the rest" below means the rest of the commits shown.
+
+Checked against inber code and not written up: opencode #69169 (a provider cut a tool
+description at 2,048 characters, and calls went from 0 of 10 working to 18 of 18 once it fit;
+inber's longest tool description is 473 characters). Read and not checked against code:
+opencode #69000 (a fork or a revert starts from the instruction state at its boundary, so a
+fork reads its parent's cache; inber's fork boundary is open todo `faf3a202`), #69286 and
+#69285 (tool output that breaks its own schema fails the loop, and error kinds follow whether a
+retry can help), #68977, #69369 and #69021, cline #15857 (a prompt before starting in a folder
+that is not trusted; folder trust is covered in `docs/comparisons/claude-code.md` and
+`gemini-cli.md`), goose #14126 (its Anthropic default moves to Claude Sonnet 5.5, by the
+title; one of the models that refuse the thinking form inber sends). The rest were TUI, Code
+Mode, cloud CLI, packaging, docs and tests. dexto: cloud and CLI commands. gemini-cli: sandbox
+image packaging. aider: nothing. Three new todos this run, and none held back by the cap of
+three; two more findings went under open todos that already name their lines, the thinking
+setting under `c0947fcd` and the image-only tool result under `a0eee4e7`. The job's prompt
+still names port 8191 for todos (open todo `45159e82`); this run used
+`localhost:8160/issues/items` with a service principal token.

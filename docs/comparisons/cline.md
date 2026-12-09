@@ -1437,3 +1437,48 @@ message and sorting tool names out of a `HashMap`) — inber's tool list comes f
 #46075 (children take the step's captured model, not the turn's initial one), #46072 (file
 images counted in context budgets — inber sends no image blocks), #46044, #46042; goose
 #12070 (recipe settings outrank env vars for subagent model), #12094.
+
+## Harness-watch — 2026-12-09 (#15340, #16006, #15551): a cache breakpoint that stands still through a tool loop, and a summarizer shown empty results
+
+[`c4488b45`](https://github.com/cline/cline/commit/c4488b45) ([#15340](https://github.com/cline/cline/pull/15340))
+and [`75adcab4`](https://github.com/cline/cline/commit/75adcab4) ([#16006](https://github.com/cline/cline/pull/16006)).
+cline's one explicit message breakpoint sat on the last user message. In its message format a
+tool result is not a user message, so through a tool loop the breakpoint stayed on the first
+prompt, and each round's calls and results were sent again at the full input rate. The PR
+measured it on the direct Anthropic route: 3,359 tokens read from cache and none written on
+each of three tool rounds. After the fix the reads went 3,361, 6,548, 9,736, with about 3,188
+written each round. The request-level `cache_control` field, which asks the API to put a
+breakpoint on the last block it can cache and to move it forward on every request, had been
+set all along under a key the SDK layer dropped; the fix is the right key. On Bedrock the
+checkpoint now counts a tool result as a user message.
+
+inber has the same standing breakpoint by a different cause. It is open todo `a5b91a47`, read
+again today and still true: the turn anchor is set once when a turn starts
+(`agent/agent.go:522`) and the same index is marked on every call of the loop
+(`agent/agent_run.go:143`, `:224`), so a turn of many tool calls pays the full rate on each
+call for everything after the anchor. The pinned SDK has the request-level field
+(`MessageNewParams.CacheControl`, anthropic-sdk-go v1.35.0) and inber does not set it. Setting
+it is not free. By Anthropic's caching reference the automatic breakpoint takes one of the
+four a request may carry, and a request that already marks four is refused (read, not
+measured). inber marks the tools, the system prompt and the turn anchor, and the frozen
+boundary when a session has one (`agent/agent_run.go:36-39`, `engine/turn_prompt.go:219`,
+`agent/agent.go:691-716`), so a session with a frozen zone already sends four.
+
+[`6e5075d5`](https://github.com/cline/cline/commit/6e5075d5) ([#15551](https://github.com/cline/cline/pull/15551)).
+cline's compaction summarizer was shown an empty result for every command run and every file
+read. Those results were lists of objects with no `type` field, and the renderer turned each
+into `""`. It now writes such an item as JSON, cut to the same limit as text.
+
+inber's summarizer has the same blank in a narrower case. It renders a tool result from its
+text blocks alone, cut to 200 characters (`conversation/message_utils.go:221-234`). Run today
+in a throwaway test: a result holding an image and no text reached the summarizer as
+`[tool_result: ]`, after a call shown as `[tool_use: generate_image]`. Open todo `a0eee4e7`
+names this function and asks what the summarizer should be shown of a call and of a result, so
+this is one more case for it and not a new todo.
+
+- **What inber should consider:** when `a5b91a47` is fixed, use cline's table as the test:
+  three tool rounds in one turn, and `cache_read_input_tokens` must grow on each. The fix has
+  to choose between moving the anchor to the newest message on every call and setting the
+  request-level field in place of the anchor; adding the field on top of four marks is a
+  refused request. When `a0eee4e7` is fixed, a result with no text should get a line saying
+  what it held.

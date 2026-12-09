@@ -1533,3 +1533,61 @@ Evidence for open todos `70ae784b` and `1afb11bd`; no new todo.
   dropped, marked, or replaced by the tool pairs as text. For #68824, add the count wordings
   only together with what todo `1afb11bd` decides to do with the images: naming the refusal
   stops the model being marked down, but with nothing shed every later turn fails the same way.
+
+## 2026-12-09: a reply the model did not finish is an error, and a setting a model rejects is not sent
+
+[#69259](https://github.com/anomalyco/opencode/pull/69259): opencode's `ai.text` returned only
+the answer's string, so an answer cut off at the output limit or stopped by a content filter
+looked the same as a whole one. It now fails with a typed error that says which stop it was
+and carries the partial text.
+
+inber handles the first stop and not the second. A reply cut off at `max_tokens` keeps its
+text with a notice, sets `Incomplete` and returns a typed error (`agent/agent.go:616-623`). A
+reply that stops with `refusal` is appended to the transcript first (`agent/agent.go:626`) and
+only then fails as `unexpected stop reason: refusal` (`:654`). Run today in a throwaway test on
+the scripted stream of `agent/empty_reply_test.go`, one tool round and then a refused reply: a
+refusal before any output left an assistant message with no content blocks in the transcript;
+a refusal after part of a sentence left the fragment as an ordinary message; a refusal after a
+tool call left a call that never ran. `result.Text` stays empty and `Incomplete` false in each
+case. `RunTurn` does not take the message back (`engine/engine.go:259-323`), the next turn adds
+a user message after it (`engine/turn_prepare.go:47-54`), and the repair that drops an empty
+message runs only when a session is loaded (`session/resume.go:131`,
+`server/session_creation.go:257`, `engine/engine_new.go:179`). The repo's own comment says the
+Messages API refuses a conversation with an empty assistant message in the middle
+(`agent/empty_reply.go:16-19`), so after one refusal before output each later turn of that live
+session should fail until it is reloaded. That last step was not measured against the API. Not
+seen live: none of the 314 requests in the request log, which ends on 31 October, stopped with
+`refusal`. Filed as todo `08ed012c-21ff-4dc4-a545-9f27d7b93c12`. Open todo `6b4a9ab5` covers
+how the same error is recorded against the model's health, and not the transcript.
+
+[#69016](https://github.com/anomalyco/opencode/pull/69016): a model that rejects a sampling
+temperature failed the whole request with a 400 when a caller set one. The catalog had a flag
+for it that nothing read. The request now leaves out `temperature`, `topP` and `topK` for such
+a model.
+
+inber sends no sampling setting on any route, so that fault is absent. The same fault is
+present in the thinking setting. A budget above zero always goes out as
+`thinking: {type: "enabled", budget_tokens: N}` (`agent/agent_run.go:92-98`). Anthropic's
+reference lists that form as removed, a 400, on Opus 4.7 and the models after it (Opus 4.8, 5
+and 5.5, Sonnet 5 and 5.5, Fable 5), and as deprecated on Opus 4.6 and Sonnet 4.6. That was
+read in the reference and not measured against the API. So an agent with a thinking budget, or
+a session set to effort `medium` (`server/api_bridge.go:1029-1050`), would fail every turn once
+it is pointed at one of those models. Not live today: the one agent configured with a budget
+runs Sonnet 4.6. No new todo, because open todo `c0947fcd` names this block for the zero-budget
+case and asks where a model's thinking mode should be recorded, and `79b8f9e5` covers a budget
+above `max_tokens`. This is a third way the same block is wrong, and one answer covers all
+three.
+
+[#69149](https://github.com/anomalyco/opencode/pull/69149): GitHub Copilot answers a body it
+could not read in time with a 408, "Timed out reading request body. Try again, or use a
+smaller request size.", and opencode sent the same bytes again without end. It now classes
+that as too large and trims older media. Run today through `IsRequestByteSizeLimitError`
+(`agent/agent.go:178-199`): no match, since the wording has "request size" and neither
+"exceed" nor "too large". inber does not call Copilot; the wording is one more for open todo
+`70ae784b`.
+
+- **What inber should consider:** todo `08ed012c` leaves to its fix whether a refused reply is
+  stored at all, and whether the message that drew it stays. For the thinking setting, settle
+  `c0947fcd` before any agent's model moves past Sonnet 4.6: which mode a model accepts
+  (a budget, adaptive, or none) has to come from the model's record, as opencode's sampling
+  flag now comes from its catalog.

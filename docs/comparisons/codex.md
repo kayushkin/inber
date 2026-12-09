@@ -383,3 +383,36 @@ each other live session into every turn's context (`engine/fleet_status.go:14-54
   `65301d09`: a narrowing the parent chose binds every descendant and survives a resume. Letting
   a parent narrow a child's tools at spawn is a feature to weigh with that decision, not a
   defect. No new todo.
+
+## 2026-12-09: what an interrupted turn keeps, and a deadline set twice in a day
+
+Four PRs are evidence for open todos, and a pair of them is a caution.
+
+[#66464](https://github.com/openai/codex/pull/66464): when an approval prompt interrupted a
+turn, the completion of a command already running beside it was lost; codex now keeps it.
+inber's resumed session tells the model an unanswered call "was not completed" without knowing
+whether it ran (todo `4ad2254d`).
+
+[#66469](https://github.com/openai/codex/pull/66469): when the provider refuses a request for
+its combined size, codex removes the oldest audio clip, tries again, and saves the trimmed
+history. inber leaves a refused image in the conversation, so every later turn fails the same
+way (todo `1afb11bd`).
+
+[#66531](https://github.com/openai/codex/pull/66531): a steer queued while a compaction ran is
+sent in the first request after it. inber, read today, puts back an injected message that the
+turn never read (`server/session.go:239`), so it is not lost. Where a steer lands in the
+transcript is todo `b3ef9c69`.
+
+[#66480](https://github.com/openai/codex/pull/66480): manual review of approvals is the default
+again, and the automatic reviewer is something a user turns on. A data point for todo
+`d1e28770`, where a session MCP tool in inber is never held for approval at all.
+
+[#66435](https://github.com/openai/codex/pull/66435) gave the loading of project instructions a
+10-second deadline, because a stalled file read could hang a session at startup.
+[#66604](https://github.com/openai/codex/pull/66604), a day later, raised it to five minutes,
+because slow loads ran out the 10 seconds and failed the turn. Claude Code 2.1.340 made the
+same correction the same week, from 20 seconds to five minutes for a file read or edit.
+
+- **What inber should consider:** nothing new to build. When a deadline is put on a single tool
+  call (todo `d9af91f9`), take the number from measured calls: codex multiplied its new one by
+  30 a day after setting it, and Claude Code raised its own by 15. No new todo.

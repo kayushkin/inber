@@ -1264,3 +1264,25 @@ a reply by itself after Stop, and a 2.1.337 fix was reverted for the same cause:
 - **What inber should consider:** decide whether a failed MCP call's image reaches the model,
   as it now does in Claude Code, or stays withheld with a line saying so. No todo: dropping the
   image was a recorded choice, and whether to say so is part of the same choice.
+
+## Harness-watch — 2026-12-09 (CC 2.1.340): messages lost on a restart, and a killed search read as "no matches"
+
+[`336c0d37`](https://github.com/anthropics/claude-code/commit/336c0d37) adds 2.1.340 to the
+changelog, 75 lines. None shows a new fault in inber. Five bear on open todos or on what other
+harnesses changed the same day.
+
+"Remote Control: Fixed messages being lost when Claude Code closed or restarted before Claude
+had read them." inber holds an injected message in memory until a turn reads it, and neither
+of its queues survives a restart (todo `5320b48f`). "Fixed Claude Code hanging when git doesn't
+respond, such as when you quit, resume a session or use a worktree": inber's close-time git
+helper has no deadline (todo `08f50e1f`). "Fixed Code Mode stopping when it took over 20
+seconds to read or edit a file; it now waits up to 5 minutes": the same week codex set a
+10-second deadline and raised it to five minutes a day later (`docs/comparisons/codex.md`,
+2026-12-09). "Fixed a `grep` or `diff` that was killed being reported as 'No matches found' or
+'Files differ'": a killed tool's empty output read as an answer, the case entry 9 of
+`docs/papers/2026-12-harness-research.md` measures. inber's search and shell tools live in
+tool-store, so this was not checked here. "Changed accept edits mode to ask before every `mv`":
+a permission default made stricter, like codex #66480 the same day.
+
+- **What inber should consider:** nothing new. The lost-message line is the cost todo
+  `5320b48f` describes, now with a second harness that paid it. No new todo.
