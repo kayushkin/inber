@@ -332,6 +332,51 @@ from the paper's text.
   5-minute one, so whether it pays turns on how many writes are read again, which is the
   per-turn number entry 13 asks for. Measure first; no new todo.
 
+## 15. A handoff fails after delivery, when the receiving agent decides what a message means ([2612.13980](https://arxiv.org/abs/2612.13980))
+
+Listed 10 December. Twelve cases from Claude Code agent teams, each message followed from
+delivery to what the receiving agent made of it and what it then did. Two background agents had
+the same name; the second sent a message to the first, got its own message back, and reported
+that the first had replied. A lead read a smoke test's completion report as the answer to a
+different question. A command ran in an older session's workspace, and the reply did not say
+where it ran. A lead in manual mode started a teammate in auto mode, and the teammate wrote a
+file with no approval prompt. The authors' point: delivery and final status cannot show whether
+the exchange the agents describe took place. From the abstract.
+
+- **What inber should consider:** each of the last three faults has a counterpart in inber's
+  code, and each is filed. inber's completion message names the child's key and its task
+  (`server/spawn_delivery.go:54`), which guards against the misread report, but a delivery
+  during a turn is labelled a message from the user and a delivery to an idle parent becomes a
+  user turn (todo `ceedbf75`). The message says where the child ran only when forge gave it a
+  workspace (`server/spawn_delivery.go:69`), and the deploy tool reads the server's own
+  directory (todo `d95cc093`). The mode case is todo `9eeba694`, read again today against the
+  code: a child is created from an empty request (`server/spawn.go:296`,
+  `server/session_forking.go:59`), an empty mode parses to `Unset`, and `Unset` allows every
+  tool (`guard/guard.go:185`), so an Assist parent can start a child that runs `shell_commands`
+  or `deploy` with no approval. That todo already asks the question a fix must answer: does a
+  child inherit its parent's mode. No new todo.
+
+## 16. A cost tool that ignores the cache split can reverse a comparison ([2612.15434](https://arxiv.org/abs/2612.15434))
+
+Listed 10 December. Code mode against native tool calls, on six models from five providers and
+four open-source harnesses, two task suites, 8,520 planned cells, with every request metered at
+a gateway that records each provider's usage and cache counts. Six pitfalls, each with a number:
+pricing tokens without the cache split reversed the sign of the result for three of six models;
+moving the cache breakpoint made the same matrix 3.4 times cheaper; one OpenAI-compatible
+endpoint sent 128.1M input tokens with no cache split, and the authors' own cost tool
+over-reported spend; one configuration's cost varied 1.75- to 3.82-fold with its place in the
+run order; code mode on one model looked 54% dearer per task and was 101% dearer per solved
+task; and two interleaved runs of identical requests differed by 5.3%. From the abstract.
+
+- **What inber should consider:** the first and third pitfalls describe inber's OpenAI route
+  today. It reads `cached_tokens` now (`engine/turn_openai.go:137`), but prices the whole
+  prompt at the full input rate and logs that the figure is too high
+  (`engine/turn_postprocess.go:141-157`). That is todo `0d052752`, whose title ("the OpenAI
+  usage struct has no cache fields") is half out of date: the struct has the field, and only
+  the pricing is missing. The second pitfall is todo `a5b91a47`, inber's breakpoints that never
+  move within a turn. The fifth is a reason to compare cost per accepted task, not per turn. No
+  new todo.
+
 **2026-12-01 run.** Two papers written up, entries 1 and 2. arXiv's API answered 403, so the listing came
 from ten abstract searches on arxiv.org, newest first: 423 papers, of which 11 abstracts were
 read. Screened, nothing to add:
@@ -703,3 +748,30 @@ three; two more findings went under open todos that already name their lines, th
 setting under `c0947fcd` and the image-only tool result under `a0eee4e7`. The job's prompt
 still names port 8191 for todos (open todo `45159e82`); this run used
 `localhost:8160/issues/items` with a service principal token.
+
+**2026-12-10 run.** Two papers written up, entries 15 and 16; no new todo, and none held back
+by the cap of three. arXiv's API answered 429 (rate limit), so the listing came from the
+10 December "new" pages for cs.SE, cs.AI, cs.CL and cs.MA, cross-lists included: 118 titles
+matched a keyword filter and were not yet cited in `docs/`, and all were screened by title; 5
+abstracts were read and no paper in full. Three extended web searches found only papers
+already cited. Screened, nothing to add, near misses first:
+2612.15367 (CATCH: a context route that must decide what to keep before the question arrives
+recovers 0 to 26.3% of paired cases, against 81.3 to 98.8% for search over the raw history
+after the question; more of entry 2),
+2612.13801 (MiniMax Code: one checkpoint in eight coding harnesses, top scores converge and
+cost per task varies nearly threefold; more of entry 5),
+2612.14219 (TMerge: merges parallel agents' work by replaying their cheap tool calls on the
+latest workspace and reusing each model reply whose rebuilt input is unchanged; inber's forked
+spawn edits its parent's checkout, todo `88d4c5f7`).
+By title only: 2612.13974, 2612.14628, 2612.14773, 2612.15113, 2612.13739, 2612.14107.
+
+Upstream, written up under 2026-12-10 in `docs/comparisons/codex.md`, `claude-code.md`,
+`goose.md` and `opencode.md`. Checked and not written up: codex #66798 (cached pages of thread
+history for app clients, not the prompt cache), #66770 (rebuilding a session from trimmed
+records, a speed change), cline #15994 (local models), opencode #69617 (a notice on leaving an
+agent, which inber does not have), gemini-cli #30711 (proxy and TLS variables kept out of a
+workspace `.env`; inber's Go code loads no `.env`, checked by grep). The rest were TUI, cloud,
+packaging, release and docs commits. dexto had nothing since the last run, and aider nothing.
+The job's prompt still names port 8191 for todos (open todo `45159e82`); this run searched and
+read todos at `localhost:8160/issues/items` with the service principal token. One defect traced
+this run, a child that escapes its parent's Assist mode, was already todo `9eeba694`.

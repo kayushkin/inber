@@ -2439,3 +2439,17 @@ save writes the changed value to `messages.json`. That is the number fault of op
   still be a deep copy), or decode tool inputs as raw bytes in all three places, or put inputs
   in one fixed form when the reply first enters the transcript, which also changes what a live
   session sends back and still needs exact numbers.
+
+## Harness-watch — 2026-12-10 ([#14144](https://github.com/aaif-goose/goose/pull/14144)): context found during a session goes into the tool result, not the system prompt
+
+goose used to add an `AGENTS.md` or `.goosehints` file to the system prompt when a tool first
+touched its folder. That changed the system prompt and lost the provider's cache for the whole
+conversation. Now the hint goes into the result of the tool call that found it, once per file,
+and the files already delivered are recorded on the message, so a resume needs no extra state.
+inber's Go code loads no hint file of this kind (a grep for `AGENTS.md` finds none), so nothing
+needs to move.
+
+- **What inber should consider:** keep the rule for any context inber finds during a session:
+  it goes after the cached prefix, in the message that found it, and never into the system
+  prompt. What rewriting earlier text costs is entries 11 and 13 of
+  `docs/papers/2026-12-harness-research.md`. No new todo.

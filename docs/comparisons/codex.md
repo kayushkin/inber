@@ -416,3 +416,26 @@ same correction the same week, from 20 seconds to five minutes for a file read o
 - **What inber should consider:** nothing new to build. When a deadline is put on a single tool
   call (todo `d9af91f9`), take the number from measured calls: codex multiplied its new one by
   30 a day after setting it, and Claude Code raised its own by 15. No new todo.
+
+## Harness-watch — 2026-12-10: an MCP launcher's children, and a compaction reported as an answer
+
+[#66779](https://github.com/openai/codex/pull/66779): codex now waits at shutdown for a stdio
+MCP server's whole process group to exit, and kills the group if it does not, because a
+launcher can exit while the server it started keeps running. inber does neither:
+`Client.Close` closes the pipes and kills only the process it started, with no process group
+(`tools/mcp/client.go:519-550`, the kill at `:540`). Of the 16 stdio MCP servers in tool-store,
+11 start through `npx` and 3 through `docker run -i --rm`. Measured today, closing in inber's
+order: `npx -y @modelcontextprotocol/server-sequential-thinking` (3 processes) and
+`npx -y @playwright/mcp@latest` after one navigation (11 processes, Chrome among them) were all
+gone within a second, because each server exits when its input closes. I expected a leak at
+about 60% before the test, so the measurement moved me. The `docker run` servers were not
+tested, because no image for them is on this host.
+
+- **What inber should consider:** nothing to build until a server turns up that ignores closed
+  input. Running the same test against one `docker run` server would settle the rest. No new
+  todo.
+
+[#66839](https://github.com/openai/codex/pull/66839): codex no longer reports a sub-agent's
+standalone compaction to the parent as a finished turn. In inber only the end of a spawned run
+calls `deliverResult` (`server/spawn.go:489`, `:506`), so a compaction cannot reach the parent.
+Nothing to do.

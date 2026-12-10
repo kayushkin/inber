@@ -1286,3 +1286,21 @@ a permission default made stricter, like codex #66480 the same day.
 
 - **What inber should consider:** nothing new. The lost-message line is the cost todo
   `5320b48f` describes, now with a second harness that paid it. No new todo.
+
+## Harness-watch — 2026-12-10 (CC 2.1.341): a command for short-lived gateway tokens
+
+[`4278391c`](https://github.com/anthropics/claude-code/commit/4278391c) adds 2.1.341 to the
+changelog, 90 lines. None shows a new fault in inber. Four bear on open todos. "Added
+`customHeadersHelper`, a setting for a command that adds HTTP headers to model requests, for
+gateways that need a short-lived token": inber resolves a session's credential once and keeps it
+for the session's life (`engine/model_client.go:35-37`, read today; todo `7983aa25`), so a
+short-lived token ends the session. "Fixed background sessions sometimes repeating their first
+prompt or a tool call after a restart": what inber tells the model about a tool call cut off by
+a restart is todo `4ad2254d`. "Added automatic resuming of subagents after a cloud session
+restarts": inber counts children in memory only (todo `d39c81b2`). "Changed auto mode to tell
+Claude to stop only the programs it started": inber-server's start-up kills processes it picks
+by a substring match on their command line (todo `b8a9c658`).
+
+- **What inber should consider:** when `7983aa25` is fixed, a command that returns fresh headers
+  for each request is the shape Claude Code chose; it lets an operator plug in any token source
+  without inber knowing how it works. No new todo.

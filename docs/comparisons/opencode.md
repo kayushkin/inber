@@ -1591,3 +1591,11 @@ that as too large and trims older media. Run today through `IsRequestByteSizeLim
   `c0947fcd` before any agent's model moves past Sonnet 4.6: which mode a model accepts
   (a budget, adaptive, or none) has to come from the model's record, as opencode's sampling
   flag now comes from its catalog.
+
+## Harness-watch — 2026-12-10 ([#69535](https://github.com/anomalyco/opencode/pull/69535)): a failed tool result was never cut
+
+opencode cut a successful tool result at 2,000 lines and sent a failed one whole, so a
+2,400-line MCP error reached the model in full. inber cuts both the same way: the error path
+calls the same hook (`agent/agent_run.go:520`), and the session's cut ignores `isError`
+(`session/session_logging.go:64-73`). Nothing to do; recorded so a later run need not check
+again.
