@@ -2453,3 +2453,24 @@ needs to move.
   it goes after the cached prefix, in the message that found it, and never into the system
   prompt. What rewriting earlier text costs is entries 11 and 13 of
   `docs/papers/2026-12-harness-research.md`. No new todo.
+
+## Harness-watch — 2026-12-11 ([#14059](https://github.com/aaif-goose/goose/pull/14059)): an MCP tool's definition is untrusted text too
+
+goose now strips Unicode tag characters (U+E0000 to U+E007F, invisible in every terminal and
+transcript, legible to the model) from MCP tool definitions once, where it discovers them:
+from the description, the title and the descriptive parts of the schema at any depth. A tag in
+the tool name or in a part of the schema that decides valid arguments (property names,
+`required`, `enum`, `const`, `default`, `pattern`, `$ref`) drops the tool with a warning,
+because renaming it would let a valid-looking call send a different argument. Every provider
+format downstream then sees the same clean definition. inber copies each server's
+`Description` and `InputSchema` verbatim into the session's tools (`server/session_mcp.go:136-139`),
+and from there into the `tools` block of every request (`agent/agent_run.go:33`,
+`agent/openai_conversion.go:33`), so a server's hidden text is read as instructions on every
+turn, inside the cached prefix.
+
+- **What inber should consider:** this is the same defect as open todo
+  `2e61fdf1-4d10-40ab-a93b-5971de8149af` (no invisible-character handling on any ingress path)
+  at a site that todo did not name. Its 2026-08-23 text ruled the MCP client out because
+  `tools/mcp` then had no importer; `server/session_mcp.go:101` imports it now. The site and
+  goose's strip-or-omit split were added to that todo's body today rather than filed again,
+  since the fix is one decision. No new todo.

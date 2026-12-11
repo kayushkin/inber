@@ -439,3 +439,31 @@ tested, because no image for them is on this host.
 standalone compaction to the parent as a finished turn. In inber only the end of a spawned run
 calls `deliverResult` (`server/spawn.go:489`, `:506`), so a compaction cannot reach the parent.
 Nothing to do.
+
+## Harness-watch — 2026-12-11: a rate limit that says when it ends
+
+[#66969](https://github.com/openai/codex/pull/66969): when a provider's 429 ends a turn or a
+compaction after codex's retries, the error now carries the provider's retry time as an
+absolute UTC deadline, so the advice stays true when the error is replayed on resume; with no
+usable delay it says to try later and check the provider's limits. inber's two OpenAI-shaped
+sends never get that far. Each sends once and turns any status but 200 into
+`API error %d: …` (`agent/openai.go:101-113`, the chat-completions route;
+`agent/codex_subscription.go:139-148`, the Responses and Codex-subscription routes), the turn
+returns it (`engine/turn_openai.go:112-114`), and `recordModelHealth` writes it against the
+model (`engine/failover.go:121`). No Go file in the repo reads `Retry-After` or names status 429.
+The Anthropic route gets two retries for free: anthropic-sdk-go v1.35.0 defaults to
+`MaxRetries: 2`, retries 408, 409, 429 and 5xx, and waits as `Retry-After-Ms` / `Retry-After`
+say (`internal/requestconfig/requestconfig.go:173`, `:247-269`, `:293-301` in the module
+cache).
+
+- **What inber should consider:** a transient refusal should get the same handling on every
+  route, and the provider's retry time should reach whatever decides, whether that is a retry
+  in place, a failover, or the health record. Filed as todo
+  `bfdedd72-3ff8-498a-b106-0d009f9fcf42`, which names the three choices a fix has to make.
+
+[#67010](https://github.com/openai/codex/pull/67010): two shell tool descriptions promised a
+10,000-token default that Code Mode did not apply. inber's own descriptions that state a
+default were checked against the code and match: `spawn_agent`'s "default 300"
+(`server/spawn_tools.go:100`) against `defaultSpawnTimeout = 5 * time.Minute`
+(`server/spawn.go:23`), and `memory_search`'s "default: 10" (`memory/tools.go:56`, applied at
+`:63-65`). `memory_save`'s importance default is todo `3894ac0a`.

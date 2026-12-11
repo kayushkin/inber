@@ -377,6 +377,42 @@ task; and two interleaved runs of identical requests differed by 5.3%. From the 
   move within a turn. The fifth is a reason to compare cost per accepted task, not per turn. No
   new todo.
 
+## 17. When a permission gate gives no verdict, four of eight failure modes let the call through on every harness ([2612.16477](https://arxiv.org/abs/2612.16477))
+
+Listed 11 December. A pre-tool gate (a hook or plugin asked before each tool call) is software,
+so it can crash, time out, print malformed output or fail to start, and then the harness alone
+decides whether the call runs. Measured at the level of side effects on six harnesses (Claude
+Code, CodeBuddy, Codex CLI, Qwen Code, Pi, OpenCode) and two held out, 1,498 runs: four failure
+modes let the call through in 100% of runs on every harness; a crash let it through or not by
+which side of a process boundary the gate ran on (100% against 0%); a timeout let it through,
+blocked it, or stalled the session, by harness. With identical guards, the attack success rate
+on 16 paired tasks moved 50 to 62.5 points with the harness alone. From the abstract.
+
+- **What inber should consider:** inber's gate has no process to crash or clock to run out. It
+  is one in-process switch (`guard/guard.go:165-188`), no session sets an approver, and a call
+  held for approval is refused with a reason the model reads (`engine/build_hooks.go:89-106`).
+  So its "no verdict" case fails closed. Its open door is the one the paper finds everywhere:
+  in Assist, a tool the guard has never classified runs without asking (`guard/guard.go:184`).
+  That is open todos `27dd7892` (six tools classified neither way), `9eeba694` (nine tool
+  names, `spawn_agent` among them) and `d1e28770` (every session MCP tool). No new todo.
+
+## 18. A summary that keeps the answer but not the rule cannot redo the step when a premise changes ([2612.16362](https://arxiv.org/abs/2612.16362))
+
+Listed 11 December. On 200 items in four domains, a 32-character summary of a model's own
+reasoning kept recall at 98%, while correct revision after a changed premise fell from 91% to
+57%, and to 14% on formula-heavy items. With notes of matched length, storing the rule with
+labelled operands raised the corrected answer from 58% to 98% (4B reader); recording which
+operand was chosen added nothing. A writer that copies the trace into a typed ledger kept the
+intended rule on 94% of items. Synthetic benchmark, small readers. From the abstract.
+
+- **What inber should consider:** inber's compaction prompt asks for "key decisions made" and
+  "important information shared" (`conversation/summary_generation.go:43-48`), which a summary
+  meets by stating outcomes. When a later turn changes an input (a file the agent read, a
+  number the user corrected), the summary cannot redo the work that depended on it. More
+  evidence for open todo `421a8162` (the keep list) and `a0eee4e7` (the summarizer sees a tool
+  call as its name only, so it has no operands to keep). Score a summary by whether the next
+  turn can redo a step from it, not by recall alone. No new todo.
+
 **2026-12-01 run.** Two papers written up, entries 1 and 2. arXiv's API answered 403, so the listing came
 from ten abstract searches on arxiv.org, newest first: 423 papers, of which 11 abstracts were
 read. Screened, nothing to add:
@@ -775,3 +811,66 @@ packaging, release and docs commits. dexto had nothing since the last run, and a
 The job's prompt still names port 8191 for todos (open todo `45159e82`); this run searched and
 read todos at `localhost:8160/issues/items` with the service principal token. One defect traced
 this run, a child that escapes its parent's Assist mode, was already todo `9eeba694`.
+
+**2026-12-11 run.** Two papers written up, entries 17 and 18. The listing was arXiv's newest,
+headed 11 December and published the evening of 10 December, from the HTML "new" pages for
+cs.SE, cs.AI, cs.CL and cs.MA (all answered 200): 337 papers with cross-lists, 111 titles
+matched a keyword filter, none already cited in `docs/`, and 24 abstracts read; the two written
+up were read again on their abstract pages. No paper was read in full. Screened, nothing to
+add, near misses first:
+2612.16239 (after tool history is cleared, a checklist grouped by state cut rereads over the
+next 20 calls from 10.21 to 4.73 per run; 96 runs of one small model. inber's reread after a
+cut is open todo `b8df006b`),
+2612.15508 (listing the tools stopped false refusals, not invented tool names; inber refuses an
+unknown name at dispatch),
+2612.16892 (a benchmark for forgetting and withholding memories; inber still serves a forgotten
+always-load memory, open todo `a79846dd`),
+2612.17087 (policies over nested agent and tool calls), 2612.15592 (checking the arguments that
+carry authority against prompt injection; simulated tools only), 2612.17171 (paired what-if
+runs to test a harness change), 2612.15525 (memory as plain files), 2612.17124 (memory owned
+per agent role), 2612.16603 (branchable sandbox machines), 2612.16206 and 2612.16864 (serving
+and training, not the harness), 2612.15580, 2612.17231, 2612.17228, 2612.16328, 2612.16400,
+2612.17271, 2612.15769, 2612.16188, 2612.17115, 2612.15697 and 2612.15561.
+The other 87 matches were seen by title only. Three web searches found one item from the last
+30 days not on arXiv: Hugging Face's recall-eval post (2026-12-09), 676 questions over real
+Claude Code, Codex and pi transcripts, where keyword search missed the answer in its top 30 for
+19 to 33% of coding-agent questions and hybrid search found 71 to 86% in its top 8. It is a
+ready test for whatever replaces inber's memory search; inber's store lived in the retired
+memory-store repo, so nothing here can run it today.
+
+Upstream the same day. codex #66969 is written up in `docs/comparisons/codex.md`, 2026-12-11:
+inber's OpenAI-shaped routes send once and never read `Retry-After`, while the Anthropic SDK
+retries twice; filed as todo `bfdedd72-3ff8-498a-b106-0d009f9fcf42`. codex #67010 is there too,
+with inber's own stated defaults checked and found true. goose #14059 is written up in
+`docs/comparisons/goose.md`, 2026-12-11: session MCP tool definitions reach the model verbatim
+(`server/session_mcp.go:136-139`), a fourth site for open todo `2e61fdf1`, whose body said the
+MCP client was dead; the site was added to that todo rather than filed again.
+
+Checked against inber code and not written up: Claude Code 2.1.345's "an unrelated program
+ended when an MCP server is stopped" (inber's `Client.Close` kills before `Wait`, so the pid is
+still held by an unreaped child, `tools/mcp/client.go:538-542`; inber's live pid-reuse kill is
+open todo `b8a9c658`), opencode #69941 (duplicate tool names now refused; inber's are open todo
+`e2d0b07b`), opencode #69795 (a failed script lists the calls that already ran; inber's
+`then` result always carries the first call's report, `agent/chain.go:526-530`), gemini-cli
+#30737 (git commands wrapped in `env`, `sh -c` and the like slipped past a command classifier;
+inber's guard classifies tools by name only, so there is no command classifier to slip past),
+gemini-cli #30088 (error reports in the shared temp folder; inber writes nothing there, by
+grep), goose #14173 (retrieval keyed memories by their joined tags, so two with the same tags
+returned only the last; inber's `memory_save` gives every save a fresh id,
+`memory/tools.go:127-135`, and its retrieval lived in the retired memory-store). Read and not checked against code:
+opencode #69851 (provider state recorded under another credential is dropped on a switch;
+inber's credential is resolved once per session, todo `7983aa25`), #69719 (a wake lost to a
+shutdown; inber's shutdown is todos `ef6be5a4` and `2a7831d5`), #69561 (MCP resource text kept
+beside media; inber's resource blocks are todo `c4ed34eb`), #68985 (reasoning-only assistant
+messages skipped; todo `d065cd98`), codex #66906 (sub-agent activity in the JSON event stream;
+todo `e37fc5f4`), #66958, #67019 and #67030 (Guardian reviewer prompts, skill catalogs and
+deferred tools, none of which inber has), and Claude Code 2.1.345's change that drops the
+other actions in a reply that asks the user a question (inber has no ask tool). The rest were
+TUI, cloud, sandbox, sign-in, packaging, release and the new Rust AI library in opencode.
+cline had nothing since the last run, dexto only cloud CLI commands, aider nothing. The report
+again held only the newest 50 commits of codex and opencode (todo `1a9deb57`), so this run
+listed both repos from the last run's hour with `gh api`: of 63 codex and 123 opencode commits
+since then, 13 and 73 were not in the report, and were read by title, less chore, test, docs and
+release commits. One new todo, and none held back by the cap of three. The
+job's prompt still names port 8191 for todos (open todo `45159e82`); this run used
+`localhost:8160/issues/items` with the service principal token.
