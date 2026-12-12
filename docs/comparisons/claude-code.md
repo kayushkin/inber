@@ -1304,3 +1304,26 @@ by a substring match on their command line (todo `b8a9c658`).
 - **What inber should consider:** when `7983aa25` is fixed, a command that returns fresh headers
   for each request is the shape Claude Code chose; it lets an operator plug in any token source
   without inber knowing how it works. No new todo.
+
+## Harness-watch — 2026-12-12 (CC 2.1.346): a forked agent that hit its turn cap reported success
+
+[`893f3ddb`](https://github.com/anthropics/claude-code/commit/893f3ddb) adds 2.1.346 to the
+changelog, 47 lines. One shows a fault inber has: "Fixed skills with `context: fork` reporting
+only success when their agent hit `maxTurns`". inber does the same to a sub-agent. When a turn,
+token or time limit trips, the loop asks for a summary of "what remains to be done", sends it
+with no tools, and returns no error (`agent/agent.go:561-580`, `:634`); nothing on `TurnResult`
+says a budget stopped the turn, so `server/spawn.go:381-391` writes `success` and the parent
+reads `Status: success` (`server/spawn_delivery.go:57`). The live agent config gives `bench` a
+15-turn cap and `claxon` 50 turns and 300 seconds, so the path is reachable, though inber-server
+has taken no request since 2026-10-31. Filed as todo `1aeb46b0-2851-46da-9e4b-e5162448d071`.
+
+Two more lines bear on open todos. "Summaries being cut off at the end when the model reaches its
+output limit": inber records that a summary was cut off and still exchanges the turns for it
+(`conversation/summarize_config.go:73-78`), which is todo `2a0289a6`. "Fixed Claude not seeing
+changes to an MCP server's tools until it reconnects, when the server doesn't declare
+`tools.listChanged`": inber lists a server's tools once, at connect (`tools/mcp/client.go:290`),
+and never again.
+
+- **What inber should consider:** a child's result needs a status that can say "stopped by a
+  limit", distinct from both success and error, before an orchestrator can act on it without
+  reading the prose. Which word, and where it lives, is tied to todo `a2152cb9`.

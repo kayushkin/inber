@@ -1599,3 +1599,26 @@ opencode cut a successful tool result at 2,000 lines and sent a failed one whole
 calls the same hook (`agent/agent_run.go:520`), and the session's cut ignores `isError`
 (`session/session_logging.go:64-73`). Nothing to do; recorded so a later run need not check
 again.
+
+## Harness-watch — 2026-12-12 ([#70023](https://github.com/anomalyco/opencode/pull/70023)): the last step keeps its tools, so it keeps its cache
+
+On a step-capped agent's last step opencode sent `toolChoice: "none"` and a 16-line prompt.
+Changing `tool_choice` drops Anthropic's cached message prefix, so the longest request of the
+turn paid a full cache write, and `none` also blocked a scripted child's `structured_output`.
+The fix sends the same `tools` and `tool_choice` as every earlier step, adds one plain line ("This
+is your last step: tools won't run"), and refuses any tool call on that step without running it.
+inber does worse than the old opencode: its forced-summary request drops the tools block
+altogether (`agent/agent_run.go:88-90`), which misses the cache from the very first byte. That is
+open todo `8754300f`, and #70023 is one tested answer to the choice it leaves open.
+
+Checked the same day, with no fault in inber: #70156 (a `tool_choice` sent with no tools is a
+400; inber's OpenAI-shaped routes never send `tool_choice`, by grep), #70202 (cache writes priced
+at the wrong lifetime; inber asks only for the default 5-minute entry and prices it at 1.25x,
+`session/timeline_cost.go:53`), #70196 (no cache marker on a `tool_use` block; inber marks
+`text`, `tool_use` and `tool_result`, `agent/agent.go:757-774`, and its images sit only inside a
+`tool_result`), #69692 (MCP schemas sent in different key orders from a saved and a live listing;
+inber decodes each schema into Go maps, which encode with sorted keys).
+
+- **What inber should consider:** when `8754300f` is decided, keep the tools block and the tool
+  choice exactly as the turn's earlier calls sent them, and refuse a call on the last step in
+  code, rather than withhold tools to stop the model calling one.

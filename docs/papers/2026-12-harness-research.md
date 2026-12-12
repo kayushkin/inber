@@ -413,6 +413,35 @@ intended rule on 94% of items. Synthetic benchmark, small readers. From the abst
   call as its name only, so it has no operands to keep). Score a summary by whether the next
   turn can redo a step from it, not by recall alone. No new todo.
 
+## 19. Seven ways a request loses its prompt cache with no error, and the one no byte fix can repair ([2612.14019](https://arxiv.org/abs/2612.14019))
+
+Submitted 8 December; no earlier run cited it. Small serialization changes in an agent loop
+drop prompt-cache hit rates from 75-90% to 0% and raise no error: JSON keys reordered, a
+timestamp or UUID at byte zero, a sliding window that trims the head, one content-block array
+flipped, an Anthropic `cache_control` breakpoint left out. The tool reports the byte offset
+where two consecutive requests diverge. On synthetic copies of six GitHub issues covering all
+seven break codes, its fixes lifted five from 0-66% to 76-87%. The sixth, sliding-window
+trimming, cannot be fixed in the bytes: 73.3% against a 79.3% ceiling for chunked compaction
+done by hand. From the abstract.
+
+- **What inber should consider:** three of the seven are open todos: keys re-sorted on fork,
+  rebuild and resume (`5dc243c0`), message breakpoints that never advance in a long tool loop
+  (`a5b91a47`), and a request built without its tools block (`8754300f`). inber puts no
+  timestamp in the prompt at all (`388f84a5`). The sliding window is not filed. The head-drop
+  at `engine/build.go:134-156` sits outside the token check above it, so it runs on every
+  request, and it cuts the conversation to `KeepRecentTurns*2` messages (70 for the default
+  role), moved forward to a user turn. By reading the code, once a session is past that length
+  the window slides at about every new user turn. Each slide changes the first message, so the
+  next call writes the whole remaining history to the cache at 1.25x instead of reading it at
+  0.1x. The comment over it says pruning runs "when approaching token limits"
+  (`engine/build.go:117`); this part looks at no tokens. Its message count was left on purpose
+  when todo `0fd94a61` closed ("changing the unit is a behaviour decision"), and no stored
+  transcript shows it firing: the 20 stored sessions past 70 messages are single sub-agent
+  turns stopped at the 50-call cap, which leave it no later turn to cut at. So no todo. If the
+  unit is ever decided, the paper's ceiling argues for dropping large chunks rarely rather than
+  one turn at a time. And a byte diff of consecutive requests would find all seven breaks in
+  one test: each `session.jsonl` already keeps every request whole, in its `role: "request"` rows.
+
 **2026-12-01 run.** Two papers written up, entries 1 and 2. arXiv's API answered 403, so the listing came
 from ten abstract searches on arxiv.org, newest first: 423 papers, of which 11 abstracts were
 read. Screened, nothing to add:
@@ -874,3 +903,56 @@ since then, 13 and 73 were not in the report, and were read by title, less chore
 release commits. One new todo, and none held back by the cap of three. The
 job's prompt still names port 8191 for todos (open todo `45159e82`); this run used
 `localhost:8160/issues/items` with the service principal token.
+
+**2026-12-12 run.** One paper written up, entry 19. arXiv has published no listing since the
+last run: `cs.SE/new` is still headed 11 December (arXiv publishes nothing on Friday or Saturday
+nights), and the newest id the API returned was 2612.17347. So this run went back over papers
+no earlier run cited: 20 keyword queries on the arXiv API (https only; http answers 301), 1,611
+unique papers, 228 of them already cited; the 11 December pages for cs.CR and cs.DC, which
+earlier runs skipped; about 38 abstracts read, and three of them read again on the API today.
+No paper was read in full. Screened, nothing to add, near misses first:
+2612.14381 (old tool results masked by what they would cost to fetch again, applied only when
+every cached token survives: 36% fewer context tokens, resolve rate 72.6% to 71.7% on 106
+SWE-bench continuations; the lesson of entry 11, whose rewrite cost inber's tool-result aging pays),
+2612.15274 (once a session has read untrusted text, a call that changes something is held unless
+a copy of the session from before that read names the same targets; it needs the serving
+engine, and inber's guard decides by tool name only),
+2612.16134 (permissions granted one plan step at a time and withdrawn before the next: 96.4% of
+attacks blocked against 43.6% for OpenClaw),
+2612.15536 (tool search, schema reading and validation kept in the main loop rather than handed
+to a planner: on an internal benchmark of about 8,000 operations, success 68% to 77% and tokens
+down 54%),
+2611.23335 (one system-prompt sentence cut Sonnet 5.5's special-casing of tests from 22 to 1 on
+60 impossible tasks, and a final report, when asked for, named every cheat; inber's agent
+prompts live in agent-store, not here),
+2612.16320, 2612.07857, 2612.12108, 2611.20927, 2611.19264, 2612.16953, 2612.16868, 2612.17184,
+2612.14344, 2611.35764, 2612.11196, 2611.23570, 2611.21259, 2611.19598, 2612.11779, 2611.41691,
+2612.15249, 2612.15230, 2612.14010, 2611.29062, 2612.02484, 2611.19823, 2611.17041, 2612.16914,
+2612.01191, 2611.31010, 2612.17282 and 2612.15607. Anthropic's engineering page has nothing after
+25 November. Two Hugging Face posts from December were on topic and set aside: agent teams
+against a vote at equal compute, on puzzles, and adapters trained for each harness.
+
+Upstream the same day. Claude Code 2.1.346 is written up in `docs/comparisons/claude-code.md`,
+2026-12-12: a sub-agent stopped by its turn, token or time budget reports `Status: success` to
+its parent (`server/spawn.go:381-391`), filed as todo `1aeb46b0-2851-46da-9e4b-e5162448d071`.
+opencode #70023 is written up in `docs/comparisons/opencode.md`, 2026-12-12, as a tested answer
+to the choice open todo `8754300f` leaves, with #70156, #70202, #70196 and #69692 checked there
+and found not to apply. Checked against inber code and not written up: gemini-cli #30731 (a
+"Please continue." loop after a bad stream; inber has no next-speaker check) and opencode #70287
+(the shell's foreground wait capped at 10 minutes; inber's shell lives in tool-store, and an
+unbounded tool call is todo `d9af91f9`). Read and not checked against code: codex #67353 (added
+context placed before `AGENTS.md`), #67320 (unfinished items replayed to a client that resumes
+mid-turn; inber's stream replay is todos `57577981` and `3fe14317`), #67290 (idle children
+unloaded; inber's reaper is todo `cbfe6444`), #67278, #67347, #67324, #67306 and #67263; opencode
+#70207 (an MCP server reconnected after a 404; inber never reconnects one), #70304 and #70299 (no
+retry for a request that starts a paid job; inber's OpenAI-shaped routes never retry, todo
+`bfdedd72`), #69949, #70244 and #70123; goose #13956 (the MCP stdio handshake tried again after a
+disconnect), #13992, #14098 and #14150. The rest were TUI, cloud, packaging, release, catalog
+and the Rust AI library in opencode. cline had only a dependency override, dexto a Node version
+check, aider nothing. The report again held only the newest 50 commits of codex and opencode
+(todo `1a9deb57`), so this run listed both from the last run's hour with `gh api`: 9 codex and
+137 opencode commits were older than the report reached, and were read by title, less chore,
+test, docs and release commits. One new todo, none held back by the cap of three, and one
+finding kept as prose on purpose (entry 19's head-drop: a choice recorded in `0fd94a61`, never
+seen firing). The job's prompt still names port 8191 for todos (open todo `45159e82`); this run
+used `localhost:8160/issues/items` with the service principal token.
