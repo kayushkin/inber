@@ -1482,3 +1482,28 @@ this is one more case for it and not a new todo.
   request-level field in place of the anchor; adding the field on top of four marks is a
   refused request. When `a0eee4e7` is fixed, a result with no text should get a line saying
   what it held.
+
+## Harness-watch — 2026-12-13 (#16094): a thinking setting that outlives the model it was set for
+
+[#16094](https://github.com/cline/cline/pull/16094): while a reasoning model was selected, the
+desktop composer put a thinking level in the session config. Switching to a model with no
+reasoning support left it there, the picker for it was disabled, and Ollama refused every
+request until a reload. The composer now clears the level when the selected model reports no
+reasoning support, and restores it on the way back.
+
+inber has the same shape. The budget belongs to the engine, not to the model
+(`engine/engine.go:360-362`), and the Anthropic builder sends `{type: "enabled",
+budget_tokens}` to whatever model the turn runs on (`agent/agent_run.go:92-98`). Anthropic's
+reference lists that form as a 400 on Opus 4.7 and every Claude 5 model (read there, not
+measured). The 2026-12-10 entry in `opencode.md` found the one budgeted agent on Sonnet 4.6,
+which accepts it. The new question is whether a model switch can move that agent's budget
+somewhere else without anyone editing the config. On the SQLite model-store path it can:
+`selectModel` fails over once a model's last success is 30 minutes old (model-store
+`health.go:24-26`, todo `905a5e68`), and where it lands depends on which health rows exist. The
+running inber-server reads model-store through llm-bridge-server, where `GetHealth` reports
+every model as never tried (`internal/modelstoreaccess/modelstoreaccess.go:163-165`), so it
+never fails over and the budget stays on Sonnet 4.6. Added to open todo `c0947fcd`.
+
+- **What inber should consider:** when `c0947fcd` decides where a model's thinking mode is
+  recorded, the check belongs at request build, against the model the turn actually runs on
+  after failover. Checking only at config time is cline's bug. No new todo.

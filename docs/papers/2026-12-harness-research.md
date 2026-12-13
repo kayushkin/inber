@@ -442,6 +442,47 @@ done by hand. From the abstract.
   one turn at a time. And a byte diff of consecutive requests would find all seven breaks in
   one test: each `session.jsonl` already keeps every request whole, in its `role: "request"` rows.
 
+## 20. A memory that keeps every version of a fact cannot tell the reader which is current unless it shows the date ([2611.19752](https://arxiv.org/abs/2611.19752))
+
+Submitted 15 November; no earlier run cited it. StaleBench takes 892 real facts that changed
+over time, labelled current or not from Wikidata validity years. A similarity retriever cannot
+prefer the current version, because every version matches the entity the query names. With no
+date shown, a retention policy and its keep-everything control returned the same top statement
+for every query, yet reader accuracy differed by 29.5 and 65.6 points on two readers, so the
+usual retrieval metrics ranked them backwards. Entity resolution on both the write path and the
+query recovered most of the loss. Mem0, Graphiti and LangMem each handle supersession their own
+way. From the abstract.
+
+- **What inber should consider:** inber's memory hits this case by its own design. `memory_save`
+  mints a fresh id on every call and nothing replaces a memory (`memory/tools.go:127-128`), so
+  a corrected fact is a second row. `memory_search` then lists both with id, importance, access
+  count, source, tags and content, and no date (`memory/tools.go:78-82`), though the store has
+  one: `memory_expand` prints `m.CreatedAt` (`:169`). The model is not told today's date either
+  (todo `388f84a5`). Filed as todo `1fd97b5c-1cf0-4afa-b799-eb7b5eb83000`, which leaves open
+  whether to show the date or supersede on write. Not measured on inber's own memory database,
+  and the automatic context path renders in memory-store, whose source is no longer on this
+  host.
+
+## 21. A delegated agent's authority should stay inside the bound of the chain that delegated it ([2611.18999](https://arxiv.org/abs/2611.18999), with [2611.40109](https://arxiv.org/abs/2611.40109))
+
+Agent-ZTA (submitted 13 November) separates the authority a delegation chain hands an agent
+from the permissions the agent may use right now, and lets a security event anywhere on the
+chain narrow both upstream and downstream; a missing or stale authorization signal fails
+closed. It is a model with worked traces, not a measured system. HGC (29 November) argues that
+an agent runtime can be swapped only if the host keeps what an approval meant: one system
+"may treat an approval as permission for a single action, while another may extend it to an
+entire session", and a failed call may have changed something with no result recorded. It
+proposes 13 conformance tests. Both from the abstracts.
+
+- **What inber should consider:** a child's authority has no bound in inber today. A spawned
+  child is built from an empty request (`server/spawn.go:296`, `server/session_forking.go:59`),
+  an empty mode is `Unset`, and `CheckTool` allows every tool for `Unset`
+  (`guard/guard.go:160`, `:185`), so an Assist parent can start a child that runs anything.
+  That is open todo `9eeba694`, and both papers answer its question the same way: a child's
+  mode should be at most its parent's, fixed when it is started. codex landed the same answer
+  this week (`docs/comparisons/codex.md`, 2026-12-13). HGC's point about a failed call is open
+  todo `4ad2254d`. No new todo.
+
 **2026-12-01 run.** Two papers written up, entries 1 and 2. arXiv's API answered 403, so the listing came
 from ten abstract searches on arxiv.org, newest first: 423 papers, of which 11 abstracts were
 read. Screened, nothing to add:
@@ -956,3 +997,52 @@ test, docs and release commits. One new todo, none held back by the cap of three
 finding kept as prose on purpose (entry 19's head-drop: a choice recorded in `0fd94a61`, never
 seen firing). The job's prompt still names port 8191 for todos (open todo `45159e82`); this run
 used `localhost:8160/issues/items` with the service principal token.
+
+**2026-12-13 run.** Two entries written up, 20 and 21, from three papers. arXiv has published
+no listing since the last run: `cs.SE/new` is still headed Friday 11 December, and the newest id
+the API returned was again 2612.17347. So this run screened the last 30 days for papers no
+earlier run had cited or screened: 16 keyword queries on the arXiv API, submitted from 13
+November on (six were throttled and run again slowly). That gave 848 unique papers, 207 of them
+already in `docs/`. Of the other 641, 207 passed a title filter for harness terms and were read
+by title, and 18 abstracts were read. No paper was read in full. Screened, nothing to add, near
+misses first:
+2612.01175 (a tool's own prose about retries, previews and rollback is unverified; running the
+call on a replica first and committing only what every backend admits left no harm, where
+eleven description-based defenses each left a third on some property; inber has no replicas,
+and what to make of an MCP server's own annotations is open todo `d1e28770`),
+2612.14846 (a safety monitor that worked on one model can do no better than chance after a
+model change; scoring it on up to 20 labelled examples beat every predictor),
+2611.41714 (an external control plane decides each action; tenant binding gave most of the
+6.2-point gain over role-based access),
+2611.41747 (tool calls withheld on a signal read from the model's hidden state; needs model
+internals),
+2612.02795, 2612.12621, 2611.32255, 2612.15347, 2611.23990, 2612.03203, 2611.26020, 2612.01143,
+2612.10222, 2611.21515 and 2612.09322.
+
+Upstream since the last run. Claude Code: no changelog after 2.1.346, only `mods/` updates and a
+workflow for the repo's own comments. codex #67507, #67508, #67511, #67512 and #67519 are
+written up in `docs/comparisons/codex.md`, 2026-12-13, against open todo `9eeba694`. Read and
+not applicable: codex #67501 (composer predictions), #67583 (the Git snapshot in a rollout
+header), #67523 (piped stdin on `exec resume`) and #67628 (codex's own rules for approving PRs
+without a person). cline #16094 is written up in `docs/comparisons/cline.md`, 2026-12-13, and
+added to open todo `c0947fcd`. A correction for later runs: inber-server has read model-store
+through llm-bridge-server since its 2026-11-30 binary (`INBER_LLM_BRIDGE_URL` is set on the
+running process), and there `GetHealth` reports every model as never tried
+(`internal/modelstoreaccess/modelstoreaccess.go:163-165`). So model-store's default SQLite file
+(last written 2026-12-02) describes only the SQLite path, which the CLI and any server started
+without those variables still take. This run first read that table as the server's and wrote a
+failover claim into `c0947fcd`, then corrected it. Checked against inber code and not written
+up: opencode #70264 (default sub-agent depth raised from 1 to 2; inber's default is already 2,
+`server/server.go:78-79`, checked at `server/spawn.go:182`), and opencode #70520 (images on the
+Responses route now carry `detail: "auto"`; inber sends `input_image` with no `detail`,
+`agent/codex_subscription.go:192`, but opencode's own probes of six providers returned 200 with
+it omitted, so no todo). Read and not checked against code: opencode #70408 (hosted tool results
+kept as JSON for verbatim replay; inber has no hosted tools), #70517 and #70525 (the `wait`
+tool; inber has none), #70430; gemini-cli #30748 (shell parsing for policy checks; inber's guard
+classifies tools by name only). goose had nothing since the last run, dexto a patch release,
+aider nothing. The report again held only the newest 50 opencode commits (todo `1a9deb57`), so
+this run listed the gap from the last run's hour with `gh api`: 157 commits, 125 of them not
+chore, test, docs, CI or release, read by title. The codex report reached back past the last
+run. One new todo, `1fd97b5c-1cf0-4afa-b799-eb7b5eb83000`, and none held back by the cap of
+three. The job's prompt still names port 8191 for todos (open todo `45159e82`); this run used
+`localhost:8160/issues/items` with the service principal token.

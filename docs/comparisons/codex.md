@@ -467,3 +467,30 @@ default were checked against the code and match: `spawn_agent`'s "default 300"
 (`server/spawn_tools.go:100`) against `defaultSpawnTimeout = 5 * time.Minute`
 (`server/spawn.go:23`), and `memory_search`'s "default: 10" (`memory/tools.go:56`, applied at
 `:63-65`). `memory_save`'s importance default is todo `3894ac0a`.
+
+## Harness-watch — 2026-12-13: a forked thread keeps its parent's permissions, and the fork is checked
+
+Five PRs merged on 12 December make a fork or a resumed thread start from the permissions its
+parent holds now, not from launch defaults:
+[#67519](https://github.com/openai/codex/pull/67519) (`codex fork` inherits the parent's
+workspace roots and sends only the settings the user chose, then checks the server's answer
+against what was asked and the managed requirements before it accepts the fork),
+[#67512](https://github.com/openai/codex/pull/67512) (a TUI fork lets the server resolve the
+parent's confirmed permissions, then checks the child's directory, roots, sandbox, profile,
+approval policy and reviewer before switching to it, and rejects a mismatch),
+[#67507](https://github.com/openai/codex/pull/67507) (queued input does not carry the previous
+thread's overrides into the next), [#67508](https://github.com/openai/codex/pull/67508) and
+[#67511](https://github.com/openai/codex/pull/67511).
+
+inber's spawned child starts from nothing. Both the plain and the forked path build it from an
+empty `RunRequest` (`server/spawn.go:296`, `server/session_forking.go:59`), an empty mode is
+`Unset`, and `CheckTool` allows every tool for `Unset` (`guard/guard.go:160`, `:185`). So a
+parent in Assist can start a child that runs `shell_commands` or `deploy` with no approval.
+Read again today against the code. This is open todo `9eeba694`, whose question is whether a
+child inherits its parent's mode.
+
+- **What inber should consider:** codex's answer has two parts, and a fix for `9eeba694` has to
+  decide on each. Does the child take the parent's current mode unless the request names a
+  stricter one? And does the server check the child's guard against the parent's before the
+  child's first tool call, refusing the spawn on a mismatch? Papers 2611.18999 and 2611.40109
+  argue for the same bound (`docs/papers/2026-12-harness-research.md`, entry 21). No new todo.
