@@ -483,6 +483,27 @@ proposes 13 conformance tests. Both from the abstracts.
   this week (`docs/comparisons/codex.md`, 2026-12-13). HGC's point about a failed call is open
   todo `4ad2254d`. No new todo.
 
+## 22. A permission gate is only as good as the parser in front of it: calls dropped before the gate are never judged ([2612.17987](https://arxiv.org/abs/2612.17987))
+
+CallDiff (in the 14 December listing) traces tool calls from the model's raw bytes through
+LLM serving parsers to what gets committed. Parsers that pull calls out of the text, drop
+undeclared or malformed ones and recover per block let an allowed call through while its
+denied or broken neighbour vanishes, so the gate approves a turn it never saw whole. SGLang's
+streaming path diverged on 1,023 of 1,356 fuzzed token boundaries; two parsers failed open on up
+to 10 of 12 malformed or duplicate-key cases. The fix it argues for is a recognizer that is
+total and fails closed. From the abstract.
+
+- **What inber should consider:** nothing to change; recorded so a later run need not check
+  again. inber parses tool calls itself, and both turn loops dispatch every call through one
+  function, `executeWithChain` (`agent/agent_run.go:471`; the OpenAI loop through
+  `agent/chain.go:309`), which puts the primary call, its `then` chain and each rider to the gate
+  on their own account (`agent/chain.go:333`). A call naming no tool gets an error result, not
+  silence (`agent/chain.go:458`); input that does not parse is reported as such (`:416`); and an
+  OpenAI-shaped reply with arguments that are not valid JSON fails whole rather than losing that
+  call (`agent/openai_conversion.go:254-255`). inber's guard decides by tool name and hands the
+  approver the raw input string (`guard/guard.go:165`, `:179`), so no second parser of the
+  arguments sits between the gate and the tool. Not tested with fuzzed streams.
+
 **2026-12-01 run.** Two papers written up, entries 1 and 2. arXiv's API answered 403, so the listing came
 from ten abstract searches on arxiv.org, newest first: 423 papers, of which 11 abstracts were
 read. Screened, nothing to add:
@@ -1045,4 +1066,54 @@ this run listed the gap from the last run's hour with `gh api`: 157 commits, 125
 chore, test, docs, CI or release, read by title. The codex report reached back past the last
 run. One new todo, `1fd97b5c-1cf0-4afa-b799-eb7b5eb83000`, and none held back by the cap of
 three. The job's prompt still names port 8191 for todos (open todo `45159e82`); this run used
+`localhost:8160/issues/items` with the service principal token.
+
+**2026-12-14 run.** One paper written up, entry 22, with no fault in inber. arXiv published a
+new listing, headed Monday 14 December. This run read the new and cross-list sections of ten
+categories (cs.SE, cs.AI, cs.CL, cs.LG, cs.MA, cs.CR, cs.HC, cs.IR, cs.DC, cs.PL): 582 unique
+papers, none cited before. 170 passed a broad title filter and 39 a narrow one, and ten
+abstracts were read, taken from the listing pages because the arXiv API timed out. No paper
+was read in full. Screened, nothing to add, near misses first:
+2612.18401 (what an agent must carry when control passes between CLI and MCP tools: the quota
+already spent and the labels on private or untrusted inputs; keeping each executor's limits on
+for the rest of the run blocked 28 AgentDojo tasks, and scoping them to each call passed all
+28; more evidence for open todo `9eeba694`, a child's mode),
+2612.17897 (progress partway through a tool chain makes a model claim completion before the
+goal is met; a harness should not add a false "success" of its own on top, which is open todo
+`1aeb46b0`),
+2612.17952 (TOAST: trust follows who can write the data, so no model that reads untrusted text
+decides whether a call may run; for open todo `d1e28770`),
+2612.17474 (choosing the retriever for an MCP tool pool passes a statistical gate on small
+models; tuning the retrieval depth and the description wording fails it),
+2612.17348 (the correct tool listed first is the worst position for Qwen3 0.6B to 4B, by up
+to 23.3 points),
+2612.19018, 2612.17451, 2612.17924 and 2612.18323.
+
+Upstream since the last run. Claude Code: no changelog after 2.1.346, only `mods/` updates.
+codex: 18 commits since the last run, read by title. Read and not applicable: #67796 (TUI
+partial replies after a reconnect), #67352 (from 12 December, not cited before: Guardian, codex's model reviewer for approvals, now
+estimates `p_deny` first and gives a rationale only when it judges denial more likely than not)
+and #67735 (the reviewer's settings read from the live model catalog); inber has no model
+reviewer. The rest were TUI, voice, cloud and Windows. opencode: the report again held only the
+newest 50 commits (todo `1a9deb57`), so this run listed the gap from the last run's hour to the
+report's oldest commit with `gh api`: 92 commits, 32 of them left after dropping chore, test, docs
+and CI commits and desktop fixes, refactors and speedups, read by title. #69198 is written up in `docs/comparisons/opencode.md`, 2026-12-14;
+#70665, #70869 and #70867 were checked against code with no fault, and #70814, #70824, #70876,
+#70868, #70887 and #70811 were read. cline, goose, dexto, gemini-cli and aider had nothing since
+the last run.
+
+Checking #69198 against Anthropic's docs moved two things. The context-windows page says 1M is
+the default on every 1M model, with no beta header, at standard prices except on Claude Haiku
+5.5. That undoes the premise of open todo `52c9b341`, which caps every Anthropic window at 200k
+on the belief that more needs the long-context beta and costs a premium (`agent/models.go:34-48`);
+the todo now carries the evidence and what a fix has to decide. And the pricing page puts cache
+hits at 0.05x on Opus 5.5 and Sonnet 5.5 and 0.025x on Fable 5.1 and 5.2, where inber prices
+every cache read at 0.1x (`session/timeline_cost.go:52`). One new inber todo,
+`b19d2b9e-d930-4b81-a2ce-3a9c5aabbc4f`, and none held back by the cap of three. One todo outside
+inber, `7ff2863a-f8f5-4542-98c7-e9f69620a80e`: llm-bridge-server's model-store sync guesses a
+new Anthropic model's price from its family name (`internal/agents/models/sync.go:145-158`), so
+Opus 5.5, Sonnet 5.5, Fable 5.2 and Haiku 5.5 carry old prices. A correction for this run's own
+draft: it first wrote that dropping the cap would move the emergency flush with the window; it
+would not, because the flush uses a fixed 50,000 budget (`conversation/manage_config.go:55`).
+The job's prompt still names port 8191 for todos (open todo `45159e82`); this run used
 `localhost:8160/issues/items` with the service principal token.

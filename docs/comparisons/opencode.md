@@ -1622,3 +1622,49 @@ inber decodes each schema into Go maps, which encode with sorted keys).
 - **What inber should consider:** when `8754300f` is decided, keep the tools block and the tool
   choice exactly as the turn's earlier calls sent them, and refuse a call on the last step in
   code, rather than withhold tools to stop the model calling one.
+
+## Harness-watch — 2026-12-14 ([#69198](https://github.com/anomalyco/opencode/pull/69198)): 1M Claude models compact near 367k, not 850k
+
+opencode compacted at its window less 15%, so a 1M Claude session ran to 850k before it was
+summarized. The PR lowers those models' window to 432k, which puts compaction at about 367k,
+the point the PR says Anthropic's own default uses for its 1M models. Its data, from one heavy
+user over 60 days, almost all `claude-opus-5-5`: 19% of steps sat above 367k and carried 52% of
+the cost, 6% of sessions ever passed 367k and carried 74%, and auto-compaction fired at an
+average prompt of 823k. It estimates 44% off a long session, against compacting 2.6 times as
+often.
+
+inber is far below that today, for a reason that no longer holds. It caps every Anthropic window
+at 200k (`agent/models.go:48`, applied at `:115-124`) on the belief that a larger request needs
+the long-context beta and costs more above 200k. Anthropic's context-windows page, read on
+2026-12-14, says: "For every model with a 1M-token context window, 1M is the default: you don't
+need a beta header", billed at standard prices except on Claude Haiku 5.5, which costs more
+above 100,000 tokens. The window reaches inber's routine pruning in one place: the check before
+each request prunes when the estimate passes half the window (`engine/build.go:121`,
+`conversation/manage.go:239`), so about 100k today; the retry after a context-length error also
+prunes to half the window (`agent/agent_run.go:218`). The rest does not follow the window: the
+emergency flush fires at twice a fixed 50,000 budget (`engine/lifecycle.go:186`,
+`conversation/manage_config.go:55`), and the head-drop counts messages (`engine/build.go:134`).
+Lifting the cap as it stands would move that one check from 100k to 500k, past the point
+opencode's data shows the money goes, and leave the others where they are.
+
+- **What inber should consider:** the decision in open todo `52c9b341` is now about cost and
+  quality, not what the API allows. Whoever decides it should set the prune point on its own
+  rather than let it follow the window: opencode's 367k, from measured spend, is one tested
+  answer, and Haiku 5.5's 100k price step argues for a per-model number.
+- **A defect found on the way, filed as todo `b19d2b9e`:** the PR prices opus-5-5 cache reads at
+  $0.20 per million. Anthropic's pricing page, read the same day, prices cache hits at 0.05x
+  base input on Opus 5.5 and Sonnet 5.5 and at 0.025x on Fable 5.1 and 5.2. inber prices every
+  cache read at 0.1x (`session/timeline_cost.go:52`), the function every cost figure and the
+  MaxCost cap pass through. With model-store's stale base price for Opus 5.5 ($5 against $4,
+  todo `7ff2863a`, outside inber), inber computes $0.50 per million cached tokens where the
+  bill is $0.20.
+
+Checked the same day, with no fault in inber: #70665 (a long shell result cut so that its exit
+code went; inber's shell tool, now in llm-bridge-server's `internal/agents/tools/localtools/shell.go:101-106`,
+adds the exit line before it cuts and keeps the tail), #70869 (MCP web search decoded each
+`data:` line alone; inber's MCP client is stdio only, and its one SSE reader takes `data:` with
+or without a space and fails loudly on an event it cannot decode, `agent/codex_subscription.go:300-310`),
+#70867 (backslashes in Unix filenames read as separators; inber has no search tool of its own).
+Read and not checked against code: #70814 and #70824 (a Persistent mode's instructions kept as
+an instruction entry that survives compaction, and its deadline and clock reminders, for one
+OpenAI model), #70876 (patch context matched after NFC normalization), #70868, #70887 and #70811.
