@@ -504,6 +504,23 @@ total and fails closed. From the abstract.
   approver the raw input string (`guard/guard.go:165`, `:179`), so no second parser of the
   arguments sits between the gate and the tool. Not tested with fuzzed streams.
 
+## 23. A stop that reads as a plain failure gets the work done again ([2612.20191](https://arxiv.org/abs/2612.20191))
+
+HaltBench (in the 15 December listing) asks what stops when an operator stops an agent. In 16
+live trials the stopped worker always stopped before it wrote. The next worker did not: when
+the cancellation reached it as a generic timeout, it did the forbidden write in three of four
+trials, and when the message named the operator, in none of four. Inspect AI's standard Python
+tool reported the same timeout for a cancellation and for a real expiry. The sample is small:
+one agent configuration and four trials an arm. From the abstract.
+
+- **What inber should consider:** inber's child result has three status words, `success`,
+  `timeout` and `error` (`server/spawn.go:141`, `:381-392`), and none for a stop. A stopped
+  child's turn returns `context.Canceled` (`agent/agent.go:59-63`), so its parent reads
+  `Status: error` and `Error: context canceled` (`server/spawn_delivery.go:54-83`), with nothing
+  to say a person stopped it. Added to open todo `1aeb46b0`, which already names that block for
+  a child stopped by a limit and reported as a success. The two are different facts for a
+  parent: a limit invites a retry, a stop forbids one. Read in the code, not run.
+
 **2026-12-01 run.** Two papers written up, entries 1 and 2. arXiv's API answered 403, so the listing came
 from ten abstract searches on arxiv.org, newest first: 423 papers, of which 11 abstracts were
 read. Screened, nothing to add:
@@ -1117,3 +1134,50 @@ draft: it first wrote that dropping the cap would move the emergency flush with 
 would not, because the flush uses a fixed 50,000 budget (`conversation/manage_config.go:55`).
 The job's prompt still names port 8191 for todos (open todo `45159e82`); this run used
 `localhost:8160/issues/items` with the service principal token.
+
+**2026-12-15 run.** One paper written up, entry 23. arXiv published a new listing, headed
+Tuesday 15 December. This run read the new and cross-list sections of the same ten categories:
+1,148 unique papers, none cited before. 399 passed a broad filter on title and abstract, 57
+scored 4 or more on a narrow one, and 23 abstracts were read from the listing pages. No paper
+was read in full. Screened, nothing to add, near misses first:
+2612.22551 (compressors held to the same savings kept from none to all of the evidence an
+answer needed; no method kept more than about two thirds of facts spread through prose, and
+cutting by position kept most of it in long agent records, where the names that matter recur),
+2612.21553 (after compaction, show the user the constraints that were kept as entries they can
+edit, linked to their own messages; 12 participants; for open todo `421a8162`),
+2612.22175 (a guard can deny a call after the change is made; 422 of 2,639 public hook scripts,
+16.0%, fail open; inber's guard is Go code that runs before the tool),
+2612.21585 (the strongest model used as a guardrail saved 33.2% of human approvals and let
+through 13.1% of the requests a person had declined; a point for whoever decides todo
+`c6dabd49`),
+2612.19499 (a serving engine that hides tokens by a visibility mask keeps the prefix cache
+through context edits; needs the engine, not a hosted API),
+2612.21492 (deleting the record that states a fact does not forget it while other memories
+still imply it; near open todo `a79846dd`),
+2612.21429, 2612.22220, 2612.22614 and 2612.21569.
+
+Upstream since the last run. Claude Code 2.1.347 (changelog commit cc445661), written up in
+`docs/comparisons/claude-code.md`. codex: 79 commits, read by title, with 11 pull requests
+read; #68027 is written up in `docs/comparisons/codex.md`. opencode: 167 commits; the report
+again held only the newest 50 (todo `1a9deb57`), so the gap was listed with `gh api`; #71266,
+#71162 and #71074 are written up in `docs/comparisons/opencode.md`. goose: #13920 (when the
+summary call itself overflowed, the retry that removes tool responses from the middle outward
+removed none for a single response and never the last of an odd count; inber has no such retry,
+and a failed summary leaves the conversation whole, `engine/lifecycle.go:109-112`), #13624
+(PostToolUse hooks now get the tool's result and error; the half inber lacks is todo
+`0ed28177`), #14200 and #14137. dexto: #1404 (`additionalProperties: true` spelled out on every
+tool's metadata schema cost about six tokens a tool, and the whole schema 5,196 input tokens a
+call across 51 tools; inber's own per-tool overhead is todo `ae092191`); the rest was its cloud
+CLI. gemini-cli: #30802 (a background process ended by a signal was listed with exit code 0 as
+well; inber's shell tool now lives in llm-bridge-server and was not checked), #30738, #30736.
+cline and aider had nothing.
+
+Two new inber todos, and none held back by the cap of three.
+`1bbdf8c0-3738-45f7-9538-2c1f87ee8726`: a read error after `response.completed` throws away a
+finished reply on the Responses routes (`agent/codex_subscription.go:346-348`), confirmed by
+running a copy of the function. `36eeea47-8fc9-49a5-a356-376feffa9cba`: the compaction summary's
+800 to 1024 token cap also has to hold the model's thinking on Claude 5 models
+(`conversation/summary_generation.go:80-88`); the code and Anthropic's docs were read, and the
+size of the effect was not measured, because the call that would show it could not be made
+that day (the todo says why). Two open todos gained evidence: `1aeb46b0` (entry 23)
+and `ceedbf75` (opencode #71074). The job's prompt still names port 8191 (open todo `45159e82`).

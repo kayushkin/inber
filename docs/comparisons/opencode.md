@@ -1668,3 +1668,63 @@ or without a space and fails loudly on an event it cannot decode, `agent/codex_s
 Read and not checked against code: #70814 and #70824 (a Persistent mode's instructions kept as
 an instruction entry that survives compaction, and its deadline and clock reminders, for one
 OpenAI model), #70876 (patch context matched after NFC normalization), #70868, #70887 and #70811.
+
+## Harness-watch — 2026-12-15: compaction timed to the cache, a summary budget shared with reasoning, and a sub-agent that prompts its parent
+
+**Compaction before the cache lapses** ([#71266](https://github.com/anomalyco/opencode/pull/71266),
+with #71282 and #71285). For a top-level session of 200k input tokens or more, opencode now
+prepares a summary while the session sits idle and applies it when the user returns. With no
+known cache lifetime it prepares at 54 minutes and applies after 60. When Anthropic or OpenAI
+reports a cache-write lifetime, or the user sets one, it starts at 90% of that lifetime. It skips
+lifetimes under 30 minutes and sessions with background work, and it says plainly that an unused
+summary still costs tokens. It is off in releases and on in dev builds, to measure cache hit
+rates. #71285 fixes the sibling warming job, which pinged at minute 27 of a 30-minute window that
+the cache already covered.
+
+- **What inber should consider:** nothing to build now, and the reasons are worth keeping. The
+  trick pays only when the summary request reads the session's cached prefix and the cache
+  lives long enough for an idle timer to fire inside it. inber has neither. Its summary call is
+  a fresh prompt with the transcript pasted in as text (`conversation/summary_generation.go:73-88`),
+  every breakpoint has the 5-minute lifetime (`docs/papers/2026-12-harness-research.md`, entry
+  14), and it summarizes at the start of the next turn (`engine/turn_prepare.go:66`), after the
+  gap, on a message count (`conversation/summarize.go:13-15`). If inber moves to the 1-hour
+  lifetime, the rule to take is when to compact: before the cache lapses, not on the first
+  prompt after it. No todo.
+
+**A summary budget shared with reasoning** ([#71162](https://github.com/anomalyco/opencode/pull/71162)).
+opencode gave its Claude Agent compaction a 32k output budget, and "reasoning can use that up
+before Claude writes the summary"; it now lets Claude Code choose. inber gives its summary 800
+or 1024 tokens (`conversation/summarize_config.go:44`, `:51`, `:58`), sends no `thinking` field
+(`conversation/summary_generation.go:80-88`), and runs it on the session's own model
+(`conversation/summarize.go:58-61`). Anthropic's docs, read today: "On Claude 5 and later models
+and Claude Mythos Preview, thinking is already on and needs no configuration", and "`max_tokens`
+is a hard cap on total output for the request, thinking and response text combined." So on a
+Claude 5 session the summary gets what the thinking leaves. The code has a branch for each
+result: a summary cut off at the cap is exchanged for the older turns anyway
+(`conversation/summarize.go:63-69`), and a reply with no text fails (`summary_generation.go:117-119`),
+is dropped (`engine/turn_prepare.go:66`) and is tried again on every later turn.
+
+- **What inber should consider:** filed as todo `36eeea47-8fc9-49a5-a356-376feffa9cba`. How
+  much of the cap thinking takes was not measured: the call that would show it, the same
+  request through inber-server's `/api/oneshot`, could not be made that day, and the todo says
+  why. The fix cannot simply send `disabled`: the same docs say Sonnet 5.5, Opus 5.5
+  and the Fable models reject it with a 400. It shares its first decision, where inber learns a
+  model's thinking mode, with todo `c0947fcd`.
+
+**A sub-agent that prompts its own parent** ([#71074](https://github.com/anomalyco/opencode/pull/71074)).
+opencode's cross-session prompt tool refused only targets that had a parent, so a sub-agent
+could send its top-level parent a user-role prompt and the parent ran a turn on it. The tool now
+walks up from the caller through each parent and refuses when it reaches the target. inber's
+`steer_agent` does not know its caller (`server/spawn_tools.go:15`, `:48`) and `Inject` delivers
+to any key it finds (`server/session_management.go:110-117`).
+
+- **What inber should consider:** added to open todo `ceedbf75`, which already names that line
+  for provenance. Reach is a second decision: a label saying who wrote the text does not settle
+  whether a child may write to its parent outside its final result. No new todo.
+
+Checked the same day, no fault in inber: #71245 (a child whose final report failed to publish
+stayed "running"; it is retried once, then settled in its own transaction; inber's nearest are
+todos `c96de327` and `cbfe6444`), #71268 (one permission rule the client could not parse dropped
+every rule of that agent, `deny` included; inber has a mode, not a rule list, and its empty mode
+is todo `9eeba694`), #71151 and #71135 (an unknown Claude window falls back to 1M; inber's cap is
+todo `52c9b341`). Read by title: #71173, #71261, #71235, #71237, #71229, #71009, #70513.

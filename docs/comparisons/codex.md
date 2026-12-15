@@ -494,3 +494,34 @@ child inherits its parent's mode.
   stricter one? And does the server check the child's guard against the parent's before the
   child's first tool call, refusing the spawn on a mismatch? Papers 2611.18999 and 2611.40109
   argue for the same bound (`docs/papers/2026-12-harness-research.md`, entry 21). No new todo.
+
+## Harness-watch — 2026-12-15 ([#68027](https://github.com/openai/codex/pull/68027)): a reply is finished at its last event, not at the end of the body
+
+codex found that a Responses stream "can emit `response.completed` before the HTTP/1.1 chunked
+transfer ends". It now closes its event channel at that event and reads on for at most 100 ms,
+only so that the connection can go back to the pool. The reply is whole either way.
+
+inber reads the same stream to the end of the body and judges it there.
+`chatCompletionFromResponsesStream` stores the terminal event (`agent/codex_subscription.go:335-336`),
+keeps reading (`:299`), and after the loop returns any read error (`:346-348`) before it looks at
+whether the reply had finished (`:349`). So a read error after the last event throws away a reply
+inber already holds in full: text, tool calls and usage. The only bound on the wait is the
+client's 120-second limit on the whole request (`agent/openai.go:45`). Run today on a copy of
+lines 252-388 in a scratch module: one output item and `response.completed` return the reply;
+the same bytes followed by a read error return no reply and `read responses stream: …`. The
+repo's own tests could not run, because the `agent` package does not build on this host.
+
+- **What inber should consider:** filed as todo `1bbdf8c0-3738-45f7-9538-2c1f87ee8726`. A fix
+  has to decide whether the terminal event ends the read, with or without a short bounded
+  drain, or whether the read still runs to the end and an error after the terminal event is
+  tolerated. A body that ends with no terminal event is an error today (`:349-351`) and should
+  stay one. How often a body errors after its last event was not measured.
+
+Checked the same day, nothing new for inber: #67948 (an MCP server that failed to start over
+HTTP is tried again on later turns; inber's client is stdio only, and that nothing restarts a
+dead server is recorded in `opencode.md`, 2026-11-30), #67933 (a command retried outside the
+sandbox needs its own approval, so a late answer to the first prompt cannot approve the retry;
+inber has no sandbox, and Assist has nowhere to ask, todo `c6dabd49`), #68094 (a credential
+split across two adjacent text blocks is masked by scanning the blocks joined; inber's redactor
+is todos `15aa6467` and `d60ec4a3`). Read, no counterpart: #68098, #67978 and #68012 (MCP tool
+catalogs reused across turns), #67966, #67995, #68036, #68111, #67916, #68048, #68032, #67955.

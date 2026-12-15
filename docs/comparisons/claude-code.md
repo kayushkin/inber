@@ -1327,3 +1327,28 @@ and never again.
 - **What inber should consider:** a child's result needs a status that can say "stopped by a
   limit", distinct from both success and error, before an orchestrator can act on it without
   reading the prose. Which word, and where it lives, is tied to todo `a2152cb9`.
+
+## Harness-watch — 2026-12-15 (CC 2.1.347): an unexplained 400 is retried once, then optional features go off
+
+Changelog commit [cc445661](https://github.com/anthropics/claude-code/commit/cc445661),
+2026-12-14. One change is a recovery rule inber lacks: "Changed recovery from unexplained 400
+errors behind gateways and on Bedrock, Vertex and Foundry: Claude Code retries once, then turns
+off optional API features until `/clear`." inber has several open todos in which one bad block
+or setting makes every later turn of a session fail with a 400 (`244244ef`, `1afb11bd`,
+`123a27c8`, `bd706121`), and each is written as its own repair.
+
+- **What inber should consider:** whoever takes those todos should decide once whether inber
+  gets a general rule for a 400 it cannot explain, such as retry once and then send the plainest
+  request it can, before writing four special cases. No new todo: the four are filed.
+
+Checked the same day, no fault in inber: "Fixed Claude being told to carry on with its last
+task and ask you nothing after `/compact`" (after a summary inber adds one assistant line,
+"Continuing from where we left off", and no instruction to go on without asking,
+`conversation/summarize.go:116`; the user's next prompt follows it). Already recorded: "MCP
+tools missing or out of date for a whole session when an HTTP server's first list of them is
+cut off" (inber reads one page of `tools/list`, `opencode.md`, 2026-11-30); "subagents
+restarting after you stop them if a late message arrives" (todo `27dcb8e6`); "scheduled tasks
+showing a run as completed when it had ended with a question" (the same family as todo
+`1aeb46b0`). No counterpart: Bash allow rules that no longer cover a command run through
+`xargs` (inber's guard decides by tool name, `guard/guard.go:165`), the `rm` check on the home
+folder, memory files overwritten unread (inber's memory tool only adds rows).
