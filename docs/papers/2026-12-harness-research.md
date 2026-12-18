@@ -521,6 +521,50 @@ one agent configuration and four trials an arm. From the abstract.
   a child stopped by a limit and reported as a success. The two are different facts for a
   parent: a limit invites a retry, a stop forbids one. Read in the code, not run.
 
+## 24. Compaction that drops a file the model needs can loop, because the re-read sets off the next compaction ([2612.29384](https://arxiv.org/abs/2612.29384))
+
+"Self-Induced Livelock in LLM Agent Harnesses" (17 December listing). Compaction drops a file the
+model needs. Reading it again sets off another compaction, which drops a different file, and the
+loop repeats. The authors predicted from each harness's source which settings would loop, and 60
+of their 62 registered predictions came true. They reproduced loops in pi, Hermes, opencode,
+Codex CLI, OpenClaw and OpenHands; one Hermes run sent 132M input tokens. Their monitor counts
+progress, not repeats. A tool result counts only if its call id is new and it adds at least 64
+characters and 10% new lines. A write counts only if its tool and arguments are new. Finishing a
+reply or a compaction never resets the count. The monitor stopped all 48 held-out loops, let all
+48 controls finish, and forwarded 86.8 to 99.8% fewer tokens. These numbers come from a screening
+agent that read the full text. This run checked only the title and date on arXiv.
+
+- **What inber should consider:** inber has every part the loop needs. The prune before each
+  request can cut old tool results in the middle of a turn (`engine/build.go:117-130`). Each
+  prune then clears the whole read cache (`agent/agent_run.go:165-171`), so a re-read gets the
+  file and adds its weight again. Inside a turn, the only bound is 50 API calls
+  (`agent/agent.go:35`). The repetition detector has never run (todo `db1817cb`). The paper's
+  progress rule is the "compare `output` as well" option that todo already names, so the paper
+  was added there. Not run against inber, so whether inber's settings loop is not known.
+
+## 25. When to clear dead context under a prompt cache: once the cache reads paid on it reach the cost of re-sending ([2612.28038](https://arxiv.org/abs/2612.28038))
+
+"Mark Now, Sweep Later: Scheduling Context Edits under Prefix Caching in LLM Agents" (17 December
+listing). The authors re-priced the runs of a published study that masked old tool results.
+Once a cache miss costs about ten times a hit, masking costs more than never editing: at 12.5
+times it costs 1.17 to 2.32 times as much, because the hit rate falls from about 98% to about
+50%. Their rule is to mark dead content when it dies and sweep it only when the cache reads
+already paid on the dead tokens reach the cost of re-sending the prompt. Across 7,215 sessions
+the rule came within 6.8% of the best possible schedule; the best fixed schedule was up to 13.5%
+off. On SWE-bench Verified it solved as many issues as eager masking, within 2 points, while
+eager masking paid 1.6 to 2.3 times as much for input. These numbers come from a screening agent
+that read the full text; this run did not read it.
+
+- **What inber should consider:** inber's full prune runs on a fixed schedule: every 3 turns
+  for the orchestrator role and every 5 for the others (`conversation/manage_config.go:56`,
+  `:82`, `engine/lifecycle.go:186-215`). At Opus 5.5's 0.05x cache read the miss-to-hit ratio is
+  about 20, past the paper's point where eager edits stop paying. The count inber would need
+  is already kept: cache reads and writes per call (`agent/agent_run.go:394-401`). The price
+  that count is set against is wrong for Opus 5.5 and Sonnet 5.5 until todo `b19d2b9e` is
+  fixed. gemini-cli #30597 batches by bytes that can be reclaimed instead
+  (`docs/comparisons/gemini-cli.md`, 2026-12-18). No todo: this is a design choice, and the
+  first step is to measure what each pass costs in past sessions.
+
 **2026-12-01 run.** Two papers written up, entries 1 and 2. arXiv's API answered 403, so the listing came
 from ten abstract searches on arxiv.org, newest first: 423 papers, of which 11 abstracts were
 read. Screened, nothing to add:
@@ -1181,3 +1225,63 @@ running a copy of the function. `36eeea47-8fc9-49a5-a356-376feffa9cba`: the comp
 size of the effect was not measured, because the call that would show it could not be made
 that day (the todo says why). Two open todos gained evidence: `1aeb46b0` (entry 23)
 and `ceedbf75` (opencode #71074). The job's prompt still names port 8191 (open todo `45159e82`).
+
+**2026-12-18 run.** Two papers written up, entries 24 and 25. arXiv published three listings
+since the last run, headed Wednesday 16, Thursday 17 and Friday 18 December. This run read the
+`pastweek` pages of the same ten categories: 1,880 unique papers (620, 571 and 689), none cited
+before. 86 passed a title filter, and all 86 abstracts were read through one arXiv API call. A
+screening agent read the two written up in full; this run did not. Screened, nothing to add,
+near misses first:
+2612.22975 (after a failure whose outcome was unknown, agents shown only a count resent the
+write in up to 70% of runs, and 95% of the runs that duplicated a write reported success; for
+open todo `4ad2254d`),
+2612.26127 (a planted request ran in 24 of 24 runs when the user handed over an artifact to fix,
+against 0 to 6 of 24 when the user named the work; one system-prompt sentence cut harm from 48
+to 13 of 48 runs),
+2612.28759 (with Sonnet 5 and Gemini 3.8 Flash, one tuned agent matched or beat every
+multi-agent setup at the same compute, at up to a third of the cost),
+2612.25397 (in over a quarter of MCP tool-list changes a server widens what a tool accepts under
+the same name; inber remembers no approvals),
+2612.25352 (cache writes were 9.3% of prompt tokens and 54 to 68% of input spend; the ground of
+entries 16 and 19),
+2612.28359, 2612.25364, 2612.26750, 2612.27877, 2612.29124, 2612.27532, 2612.25155 and
+2612.23238.
+
+Upstream since the last run. Claude Code 2.1.348 to 2.1.352 (changelog commits 074abf57,
+dfc8d882, ead3b679, f137c10a and d7e930fd) is written up in `docs/comparisons/claude-code.md`.
+codex: 232 commits. The report again held only the newest 50 (todo `1a9deb57`), so the gap was
+listed with `gh api`. 157 titles were left after dropping chore, test, docs, TUI, Windows, cloud
+and plugin work; they were read, and four pull request descriptions were read. #68618 (pre-turn
+compaction counts the prompt about to be sent) does not apply: inber appends the user's message
+before it checks (`engine/turn_prepare.go:48-66`). Read and not checked against code: #68980 (a
+worker's cost budget tied to the root turn that started it), #68283 (a forked child is not told
+that its parent's copied turn was interrupted) and #68315 (reasoning made against the old prefix
+is dropped from the messages kept after compaction).
+opencode: 671 commits. The report again held only the newest 50, so the gap was listed with
+`gh api`, and 69 titles were left after dropping desktop, site, console, chore, test, docs,
+refactor and perf. #65524 (cut tool output at head and tail) is nothing new: inber already does
+(`session/truncate.go:98-118`). #71464 (a sub-agent's report held until the work it owns has
+settled) and #72293 were read.
+goose: #14130 (resource and prompt lists follow `nextCursor`, as goose's tool discovery already
+did). inber's `tools/list` reads one page (`tools/mcp/client.go:290-305`); the 2026-11-30 run
+recorded that with no todo, and nothing here changes that call. #14224 (a chat-completions
+stream dropped tool-call argument fragments) does not apply: inber's chat-completions route does
+not stream, and its Responses route takes each call's arguments whole from
+`response.output_item.done` (`agent/codex_subscription.go:325-333`). #14244 and #14016 were
+read.
+gemini-cli: #30597 and #30893 are written up in `docs/comparisons/gemini-cli.md`; #30835 and
+#30870 were read.
+dexto: #1375 (a stopped stream freed its session before it had unwound, so a second run started
+beside it) does not apply. `interrupt` marks an inber session idle at once
+(`server/session.go:320-329`), but turns on one session run one at a time through its queue
+(`server/server.go:365-383`). #1489 (a reply filtered before any output) is the case of open
+todos `08ed012c` and `f338b981`.
+cline: only its wind-down notices (#16118, #16119). aider: nothing.
+
+One new inber todo, `5c3d6a2c-25e9-48d8-8a9e-33a253457fc8`: an MCP tool name with a dot is sent
+to the API unchanged (`server/session_mcp.go:71-73`). None were held back by the cap of three.
+Two open todos gained evidence: `4ad2254d` (Claude Code 2.1.352) and `db1817cb` (entry 24).
+prediction_000886 (90%, read) holds the API's tool-name rule. The live check failed for an
+unrelated reason: auth-store's Anthropic API key, `cred_aiauth_anthropic_api`, reported "credit
+balance is too low" on the control request too. The job's prompt still names port 8191 (open
+todo `45159e82`); this run used `localhost:8160/issues/items` with the service principal token.

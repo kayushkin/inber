@@ -470,3 +470,35 @@ gemini-cli's A2A server had placeholder auth. It now reads a bearer token once a
 inber-server has none of the three. The handler is the bare mux (`server/api.go:50-53`), and no handler reads `Host`, `Origin`, `Authorization` or the request `Content-Type`. `POST /api/run` decodes its body whatever the content type (`server/api_run.go:17`), so a `text/plain` POST, which a browser sends cross-origin with no preflight, reaches it. `/api/agents/config` goes further and sends `Access-Control-Allow-Origin: *` with `PATCH` allowed (`server/api_agent_config.go:40-42`), which grants any web page a rewrite of an agent's model and limits. Measured on the live server this run: a request with `Host: attacker.example:8200` got 200; a `text/plain` POST to `/api/run` with a foreign Origin and an empty body got past the decoder to "message required"; the PATCH preflight from a foreign origin was granted. I put 95% on the server behaving this way (measured) and about 30% on a public page in a current headless Chrome getting through to loopback, since Chrome's local-network-access check may block it; that second number is a guess and was not tested. If it is blocked, a browser default did it, not inber.
 
 - **What inber should consider:** a gate in front of the mux that refuses a non-loopback `Host`, plus a decision on `Origin`, on requiring `application/json` for writes, and on the two `*` CORS headers. Filed as todo `f8e6d62d-c7d7-4f1e-9a63-bc1be3b4f222`, which lists what a fix has to decide; the first thing to check is what `Host` and `Origin` a dashboard proxy in front of inber forwards.
+
+## Harness-watch — 2026-12-18 ([#30597](https://github.com/google-gemini/gemini-cli/pull/30597)): cut old tool output in batches, so the cache holds between cuts
+
+#30597 (2026-12-16) makes gemini-cli's cutting of old tool responses wait until at least
+128 KiB can be reclaimed at once. It also makes a second pass over output it has already cut
+change nothing. The stated aim is to keep the provider's prompt cache across turns in long
+sessions. Before this, each turn could cut one more old response, and that rewrites bytes deep
+in the prompt.
+
+inber batches by turn count instead. Between passes it edits only the staging zone, the
+messages since the last freeze (`conversation/staged.go:9-17`). Every `ManageInterval` turns, or
+when the estimate passes twice the budget, it prunes the whole conversation and moves the
+freeze point (`engine/lifecycle.go:186-215`). That interval is 3 turns for the orchestrator role
+and 5 for the others (`conversation/manage_config.go:56`, `:82`). Paper 2612.28038 (entry 25 of
+`docs/papers/2026-12-harness-research.md`) found that no fixed schedule of this kind is right
+at every ratio between a cache miss and a cache hit. Opus 5.5 reads cached input at 0.05x, so
+for inber that ratio is now about 20.
+
+- **What inber should consider:** trigger the full pass on what it would save, not on a turn
+  count. gemini-cli uses bytes it can reclaim; the paper uses cache-read cost already paid on
+  dead tokens. Measure first. inber records cache reads and writes per call
+  (`agent/agent_run.go:394-401`), so the cost of each pass can be read from past sessions. No
+  todo: this is a design choice, not a fault.
+
+Also read: [#30893](https://github.com/google-gemini/gemini-cli/pull/30893) (2026-12-17) applies
+the 64 KiB tool-output cap to the JSON-escaped length, because control characters and quotes
+grow several times over on the wire. inber caps on `len(text) / 4` of the raw text
+(`session/truncate.go:53-62`). So a result made of control characters can reach the wire up to
+six times larger than its estimate. Not measured, and close to open todo `79d10fd7` (results
+over the 1 MB NATS ceiling). [#30835](https://github.com/google-gemini/gemini-cli/pull/30835)
+and [#30870](https://github.com/google-gemini/gemini-cli/pull/30870) were read and have no
+counterpart in inber.

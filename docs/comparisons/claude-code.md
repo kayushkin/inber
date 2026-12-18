@@ -1352,3 +1352,47 @@ showing a run as completed when it had ended with a question" (the same family a
 `1aeb46b0`). No counterpart: Bash allow rules that no longer cover a command run through
 `xargs` (inber's guard decides by tool name, `guard/guard.go:165`), the `rm` check on the home
 folder, memory files overwritten unread (inber's memory tool only adds rows).
+
+## Harness-watch — 2026-12-18 (CC 2.1.348–2.1.352): one bad MCP tool, and a stop told as a refusal
+
+Five releases since the last run. Changelog commits: 074abf57 (2.1.348), dfc8d882 (2.1.349),
+ead3b679 (2.1.350), f137c10a (2.1.351) and d7e930fd (2.1.352). Two of the fixes match faults
+inber has.
+
+[dfc8d882](https://github.com/anthropics/claude-code/commit/dfc8d882) (2.1.349): "Fixed an MCP
+server losing all its tools when one tool is malformed." inber has a worse case of the same
+thing. It names a session's MCP tool `mcp__<server>__<tool>` and never checks the result
+(`server/session_mcp.go:71-73`), then sends that name as it is (`agent/agent_run.go:31-35`). MCP
+allows a dot in a tool name. Anthropic's API reference gives `^[a-zA-Z0-9_-]{1,128}$`. So one
+dotted tool name would make every request in the session a 400, not just lose that tool.
+inber already rewrites tool *ids* to that character set (`internal/toolid/toolid.go:10-24`).
+It has no such step for names. In the same path, one tool whose `description` is not a string
+fails the decode of the whole `tools/list` answer (`tools/mcp/client.go:297-301`, measured on
+a copy of the decode), and the session is then refused (`server/session_creation.go:228-231`).
+Not live on this host as far as is known. The servers handed to inber sessions name their
+tools inside the pattern; that is inferred, not listed.
+
+- **What inber should consider:** decide once what happens to one MCP tool the API or the
+  decoder cannot take. The choices are to rewrite the name, drop that tool with a log line, or
+  refuse the session. Filed as todo `5c3d6a2c-25e9-48d8-8a9e-33a253457fc8`, which lists what a
+  fix has to decide. The API rule is prediction_000886 (90%, read). A live check failed for an
+  unrelated reason: auth-store's API key reported "credit balance is too low" on the control
+  request too.
+
+[d7e930fd](https://github.com/anthropics/claude-code/commit/d7e930fd) (2.1.352): "Fixed Claude
+being told that a command or edit was rejected when you pressed Esc after it had started, which
+could make it do the work twice." Also: "a subagent refusing to continue after Claude stopped
+it, because it was told you had rejected its command." inber writes `[session interrupted —
+tool call was not completed]` for a call it cannot account for (`conversation/repair.go:12`).
+That is just as definite about an outcome inber does not know. Added to open todo `4ad2254d`.
+No new todo.
+
+Checked against code, no fault in inber. "Tool calls failing with a missing parameter behind
+gateways that send a call's whole input at once" (2.1.352): inber accumulates with
+anthropic-sdk-go v1.35.0's `Message.Accumulate` (`agent/agent_run.go:277`). That keeps an
+input already filled in at `content_block_start` when no delta follows. "`claude -p` results
+holding only the last part of Claude's answer": inber's turn text is the final message's text
+blocks only (`agent/agent.go:628-635`). Text written before the turn's last tool call does not
+reach a parent or the caller. That is a choice, not filed. A reply that ends in thinking alone
+is `ErrEmptyReply` (`agent/agent.go:608-611`). Not checked: "subagents losing a very large
+starting prompt to auto-compaction" (2.1.349).
