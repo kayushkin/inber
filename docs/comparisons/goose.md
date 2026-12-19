@@ -2474,3 +2474,19 @@ turn, inside the cached prefix.
   `tools/mcp` then had no importer; `server/session_mcp.go:101` imports it now. The site and
   goose's strip-or-omit split were added to that todo's body today rather than filed again,
   since the fix is one decision. No new todo.
+
+## Harness-watch — 2026-12-19 ([#14207](https://github.com/aaif-goose/goose/pull/14207)): a blank summary is not a summary
+
+goose's standalone compaction took an HTTP 200 with no text as a summary and replaced the
+conversation with nothing (issue #14199). It now rejects an empty or whitespace-only reply, a
+reasoning-only one included, and keeps the history. inber has the same hole. `generateSummary`
+fails only when the reply has no text block at all (`conversation/summary_generation.go:117`),
+so a text block of `""` or `"\n"` comes back as the summary (`:127`). `SummarizeConversation`
+then drops every turn before the kept tail for it (`conversation/summarize.go:101-117`).
+inber's main loop already counts that shape as an empty reply (`agent/empty_reply.go:35-49`);
+the summarizer does not use the rule. A thinking-only reply is already refused, because it has
+no text block.
+
+- **What inber should consider:** refuse a blank summary the way a refused one is refused
+  (`:105-107`): an error, and the transcript kept. Filed as todo
+  `eebdf670-3e2b-4ffa-a2a4-977ac0536065`, which lists what a fix has to decide.

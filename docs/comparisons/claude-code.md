@@ -1396,3 +1396,30 @@ blocks only (`agent/agent.go:628-635`). Text written before the turn's last tool
 reach a parent or the caller. That is a choice, not filed. A reply that ends in thinking alone
 is `ErrEmptyReply` (`agent/agent.go:608-611`). Not checked: "subagents losing a very large
 starting prompt to auto-compaction" (2.1.349).
+
+## Harness-watch — 2026-12-19 (CC 2.1.353): a system block of only whitespace
+
+One release since the last run, changelog commit
+[fbe9d926](https://github.com/anthropics/claude-code/commit/fbe9d926). One fix matches a fault
+inber has: "Fixed every turn failing with a 400 error when the system prompt was only
+whitespace." inber drops a system block only when its text is exactly `""`
+(`engine/turn_prompt.go:190`), so `" "` or `"\n"` is sent (`:193`). Three sources can carry
+one: the prompt a bridge caller injects, which is stored with the session and read back after
+a restart (`server/api_bridge.go:181-186`, `server/session_creation.go:206`); a memory, since
+`memory_save` refuses only `""` (`memory/tools.go:112-114`); and an identity text. Not known
+to be live here.
+
+- **What inber should consider:** refuse blank text where it enters, so the caller sees the
+  error, rather than only skipping it at `buildSystemBlocks`. Filed as todo
+  `4bf86168-1c74-4a37-b970-afc7f83772a9`. That the API refuses such a block is
+  prediction_000893 (80%, read in the changelog, not measured).
+
+Checked against code, no fault in inber. "Tool calls that Claude put after a short `sleep` ...
+running before the wait ended": inber runs a reply's tool calls one after another, in order
+(`agent/agent_run.go:434`). "Idle compaction repeating after every pause, while freeing almost
+nothing": inber's full prune runs on a fixed turn count, not on idle time; entry 25 of
+`docs/papers/2026-12-harness-research.md` covers when that pays. "Grep and Glob answering 'No
+files found' when the folder doesn't exist": inber's file tools come from the retired
+tool-store repo, not from this one. Read and not checked: deeply nested tool input breaking
+every later message, and an MCP call run twice after another request's credentials were
+refused.

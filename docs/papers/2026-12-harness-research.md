@@ -1285,3 +1285,47 @@ prediction_000886 (90%, read) holds the API's tool-name rule. The live check fai
 unrelated reason: auth-store's Anthropic API key, `cred_aiauth_anthropic_api`, reported "credit
 balance is too low" on the control request too. The job's prompt still names port 8191 (open
 todo `45159e82`); this run used `localhost:8160/issues/items` with the service principal token.
+
+**2026-12-19 run.** No new arXiv listing: the newest is still Friday 18 December, which the
+2026-12-18 run read. Lab blogs: Anthropic engineering ("The components of agent memory" is
+already written up in this file; "Migrating our Messages API to Rust"), OpenAI news to 18
+December (nearest: "Staying in the loop: Measuring human oversight of agent-mediated AI
+research", not read) and DeepMind to 16 December (model launches). Hugging Face's daily-papers
+list, 100 entries: 25 passed a title filter, one was cited before (2612.11030), and four
+abstracts were read:
+2612.21511 (FIDA-Bench: an agent's final message left out 42% of its deviations on the easy
+tasks and 71% on the hard ones, and the model mattered far more than the harness; added to open
+todo `1aeb46b0`, where the `success` after a budget stop is a deviation that inber hides, not
+the model),
+2612.28044 (ageval: activity logs paired with file snapshots let an interrupted long run
+resume; 75.6% completion against 33 to 38% for a rerun at a 10% request fault rate),
+2612.25663 and 2611.09218 (harnesses that rewrite themselves; nothing inber can use as it
+stands).
+
+Upstream since the last run. Claude Code 2.1.353 is written up in
+`docs/comparisons/claude-code.md`, and goose #14207 in `docs/comparisons/goose.md`.
+codex: the report's newest 50 reach back to 2026-12-18T09:17Z, before the last run, so nothing
+was cut off. #69151 and #69198 (a stale task closing, or draining the input of, a turn that
+reused its id) do not apply: every turn on a session key holds one lock, whatever its lane
+(`server/queue.go:40-62`), and nothing calls `RunTurn` outside `Session.turn`
+(`server/session.go:178`). #69232 (the Guardian reviewer takes authority only from user
+messages, verified answers and manual approvals, never from tool output or assistant text) is
+the rule open todo `ceedbf75` asks inber's injection channel to keep; inber has no reviewer
+model. #69251 (one fallback to another model after a refusal, and only before anything ran)
+was read with open todo `08ed012c` in mind. #69224, #69289 and #69320 were read.
+opencode: 353 commits from 18 December 11:00 UTC to the oldest of the report's 50 (todo
+`1a9deb57`), listed with `gh api`. 16 titles were left after dropping desktop, TUI, console,
+chore, test, docs, perf and refactor. #73106 (Claude calling a bare tool name) and #72486 (the
+first streamed delta held 100 ms) were read and do not apply.
+gemini-cli: #30851 (a sub-agent's stream retry kept the failed attempt's tool calls, so the next
+request was a 400) does not apply: each attempt accumulates into a fresh message
+(`agent/agent_run.go:270`), and a failed call keeps only its text (`agent/agent.go:594-601`).
+#30917 and #30890 (folder trust) were read.
+dexto: #1498 (an API key in the environment wins over a saved sign-in). cline, aider: nothing.
+
+Two new inber todos, `eebdf670-3e2b-4ffa-a2a4-977ac0536065` (a blank compaction summary) and
+`4bf86168-1c74-4a37-b970-afc7f83772a9` (a whitespace system block). None were held back by the
+cap of three. One open todo gained evidence: `1aeb46b0`. Open todo `244244ef` (an empty
+`end_turn` reply stored) looks fixed by a488428 on 2026-11-13 (`agent/agent.go:608-611`) and
+is still open; it was left alone. The job's prompt still names port 8191 (open todo
+`45159e82`); this run used `localhost:8160/issues/items` with the service principal token.
