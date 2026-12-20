@@ -1728,3 +1728,38 @@ todos `c96de327` and `cbfe6444`), #71268 (one permission rule the client could n
 every rule of that agent, `deny` included; inber has a mode, not a rule list, and its empty mode
 is todo `9eeba694`), #71151 and #71135 (an unknown Claude window falls back to 1M; inber's cap is
 todo `52c9b341`). Read by title: #71173, #71261, #71235, #71237, #71229, #71009, #70513.
+
+## Harness-watch — 2026-12-20 ([#73539](https://github.com/anomalyco/opencode/pull/73539)): an empty stop is nudged twice, then fails
+
+When a step ends with `finish: "stop"` and nothing visible (no non-blank text, no tool call),
+opencode now sends a continuation nudge and tries again. The third empty stop in a row fails
+the step as `empty-response`. The count resets on user input or on any visible output, and
+survives a resume. Issue #55378.
+
+inber made the other choice, on purpose: `ErrEmptyReply` ends the turn, nothing is retried, and
+the empty reply is not stored (`agent/empty_reply.go:10-29`, `agent/agent.go:608-611`). Its
+comment says Anthropic documents the empty `end_turn` "as ordinary". Anthropic's stop-reasons
+page, read today, says more than that. It names two causes, both the caller's. The first is
+"Adding text blocks immediately after tool results (the history then shows user text after
+every tool result, so Claude ends its turn to follow that pattern)". Its fix is to send no text
+after tool results, and only "as a last resort" to "add a continuation prompt in a new user
+message". inber appends text after tool results in three places: a mid-turn message from the
+user or a finished sub-agent (`agent/agent.go:542-557`), the budget notice that asks for a
+summary (`:561-582`), and post-write hook output (`:644-648`). The hook output never reaches
+that line today, because the hook still matches only the old tool names
+(`engine/workflow_hooks.go:109`, todo `af237d64`).
+
+- **What inber should consider:** fix the message shape before adding a retry. A steer or a
+  sub-agent result could go in a user message of its own once the tool loop returns, which is
+  the split todo `b3ef9c69` already asks for on other grounds. If `af237d64` brings the hook
+  back, its build-and-test output belongs inside the write call's own tool result, or at the
+  end of the turn, not as text after the results on every write. A bounded nudge like
+  opencode's is the fallback. A fix has to decide whether a nudge in the transcript counts as
+  "words the model or the user never wrote", the reason the comment gives for not retrying.
+  How often inber gets an empty reply was not measured; inber-server has taken no request
+  since 2026-10-31. Added to `b3ef9c69` and `af237d64`; no new todo.
+
+Also from the 133 commits between the last run and the report's oldest (listed with `gh api`):
+#73580 reverts #71301, whose prompt told agents to use the question tool for user decisions,
+after one report went from no questions a day to nine by midday. Every other title was desktop,
+web, TUI, terminal, perf, chore or docs.

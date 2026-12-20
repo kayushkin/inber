@@ -565,6 +565,31 @@ that read the full text; this run did not read it.
   (`docs/comparisons/gemini-cli.md`, 2026-12-18). No todo: this is a design choice, and the
   first step is to measure what each pass costs in past sessions.
 
+## 26. A tool result that says "still running": Anthropic's async tools ([product post](https://claude.com/resources/articles/async-tools), [docs](https://platform.claude.com/docs/en/agents-and-tools/tool-use/make-tool-calls-async))
+
+Anthropic, 9 December, generally available in the Messages API. An application can answer a slow
+custom tool call at once with a `tool_result` whose `status` is `running`, and send the real
+result later, in a later `user` message, as `completed` or `failed`. A new `wait` tool
+(`wait_20261101`, `max_wait_seconds`) lets Claude ask to be held until a result is ready.
+Meanwhile Claude can do other work; the post's example writes release notes while a 20-minute
+test suite runs. Only custom tools can be async. The post names Claude Opus 4.8 and newer; the
+docs' examples send `anthropic-version: 2026-10-21`. The docs also say the turn may end on an
+empty reply, which should be left out of `messages`, and that Claude may then call `wait` and
+not report the result. Read today through a fetch agent.
+
+- **What inber should consider:** `spawn_agent` is a tool call that already finishes later.
+  It answers at once with a success, "Result will be delivered when complete."
+  (`server/spawn_tools.go:144-145`). The child's result then comes back as text: injected into
+  the parent's open tool-result message if a turn is running (`server/spawn_delivery.go:101`,
+  `agent/agent.go:542-557`), or as a new turn if not. Todo `ceedbf75` is that this text
+  arrives with the user's authority, and todo `27dcb8e6` is a stopped parent restarted by it.
+  As an async result tied to the spawn call's own id, the child's answer would be tool output
+  again, not a user message. The pinned SDK, v1.35.0, has no `status` on
+  `ToolResultBlockParam` and no `wait` tool type, and neither has v1.84.0 in this host's module
+  cache, so inber would have to send raw JSON or move to a newer SDK, if one has them. Not
+  checked: which models in model-store accept it, and whether the OpenAI-compatible route has
+  anything like it. No todo: this is a design choice for `ceedbf75`, not a defect.
+
 **2026-12-01 run.** Two papers written up, entries 1 and 2. arXiv's API answered 403, so the listing came
 from ten abstract searches on arxiv.org, newest first: 423 papers, of which 11 abstracts were
 read. Screened, nothing to add:
@@ -1329,3 +1354,26 @@ cap of three. One open todo gained evidence: `1aeb46b0`. Open todo `244244ef` (a
 `end_turn` reply stored) looks fixed by a488428 on 2026-11-13 (`agent/agent.go:608-611`) and
 is still open; it was left alone. The job's prompt still names port 8191 (open todo
 `45159e82`); this run used `localhost:8160/issues/items` with the service principal token.
+
+**2026-12-20 run.** One entry written up, 26, from a lab post, with no fault in inber. No new
+arXiv listing: the API's newest cs.AI submissions are from 17 December, which the 2026-12-18 run
+read, and the next listing comes out Sunday evening. Hugging Face has no daily list for 19 or 20
+December, and its default list of 100 is the one the last run screened. Lab blogs: claude.com's
+articles to 14 December, where "Keep agents working while they wait for tools" (9 December) is
+entry 26; "Containing AI agents with honeytokens" (3 December) was not read. A web search for
+December papers on harnesses and context found only 2612.05657 (HarnessTax), already in this file.
+
+Upstream since the last run. codex #69530 and #69573 (context the model fetches by key) are in
+`docs/comparisons/codex.md` against open todo `3aa890b9`, with 13 other codex PRs read there.
+opencode #73539 (an empty stop nudged twice, then failed) is in `docs/comparisons/opencode.md`
+with Anthropic's stop-reasons page, which names text after tool results as a cause of empty
+replies; inber adds text there in three places (`agent/agent.go:542-557`, `:561-582`,
+`:644-648`), each already under an open todo. The opencode gap from the last run to the report's
+oldest commit was 133 commits, listed with `gh api`. Claude Code: mods updates only since
+2.1.353. dexto: #1500 (Channels DMs). goose, gemini-cli, cline and aider: nothing since the last
+run.
+
+No new inber todos, so none were held back by the cap of three. Three open todos gained evidence:
+`3aa890b9` (codex's pull-by-key shape), `b3ef9c69` and `af237d64` (Anthropic's named cause of
+empty replies). The job's prompt still names port 8191 (open todo `45159e82`); this run used
+`localhost:8160/issues/items` with the service principal token.
