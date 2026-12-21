@@ -590,6 +590,27 @@ not report the result. Read today through a fetch agent.
   checked: which models in model-store accept it, and whether the OpenAI-compatible route has
   anything like it. No todo: this is a design choice for `ceedbf75`, not a defect.
 
+## 27. A stop the harness does not finish: async safety ([2612.20556](https://arxiv.org/abs/2612.20556))
+
+"vHarness: Formally Verifying AI Agent Harnesses via a Microkernel Architecture", on Hugging
+Face's list for 21 December. The authors call a harness async safe when events that arrive while
+a handler waits on I/O cannot corrupt its control state. Their two examples are tool results
+paired with the wrong call, which cause repeated work, and "unrevoked tool calls can modify
+files after user cancellation". They move that control logic into a small per-session kernel
+proved in Verus, and leave the I/O to unverified host services. Applied to Pi and DeepSeek
+Harness, it passed all 17,719 upstream tests, blocked all 63 failure scenarios tried, would have
+prevented 440 of 846 (52%) of their historical bugs, and added about 1 ms a turn. Abstract read;
+the paper was not.
+
+- **What inber should consider:** inber has the second fault. A stop cancels the turn's context
+  (`server/session.go:320-329`), but `executeTools` starts every later call in the batch on that
+  context (`agent/agent_run.go:434-588`), and `write_file` and `edit_file` never read it, so they
+  write after the stop. Filed as todo `cba245be`, with prediction_000914 (90%, read). Five open
+  todos are other stop-and-state races of the kind the paper means: `7de193b1`, `27dcb8e6`,
+  `157703ea`, `3f157f67` and `cbfe6444`. A verified kernel is far more than inber needs; the
+  part that fits is the property itself: one place that says what may still happen after a
+  stop, and a test for it.
+
 **2026-12-01 run.** Two papers written up, entries 1 and 2. arXiv's API answered 403, so the listing came
 from ten abstract searches on arxiv.org, newest first: 423 papers, of which 11 abstracts were
 read. Screened, nothing to add:
@@ -1377,3 +1398,38 @@ No new inber todos, so none were held back by the cap of three. Three open todos
 `3aa890b9` (codex's pull-by-key shape), `b3ef9c69` and `af237d64` (Anthropic's named cause of
 empty replies). The job's prompt still names port 8191 (open todo `45159e82`); this run used
 `localhost:8160/issues/items` with the service principal token.
+
+**2026-12-21 run.** One paper written up, entry 27 (vHarness, from Hugging Face's list). arXiv's
+Monday 21 December listing is new: the `new` pages of the same ten categories, new submissions
+and cross-lists, held 606 unique papers, none cited before. 144 passed a title filter and 29
+abstracts were read through one arXiv API call. Hugging Face's list for 21 December has 27
+entries, none cited before; two abstracts were read (2612.20556 and 2612.27680), and the lists
+for 19 and 20 December are empty. Screened, nothing to add, near misses first:
+2612.29781 (an audit of 809 long sessions: exact file-edit recall held at 98% above 500k prompt
+tokens, as at 100k to 200k, and auto-compaction carried dead choices and unproved claims into
+every restart; for open todos `52c9b341` and `421a8162`, from the abstract only),
+2612.30125 (models handed back a decision they had been given the final say on in 74% of cases;
+a short prompt addition cut it to 4.2%; inber's sub-agent prompts live in agent-store),
+2612.29806 (agents report success without the actions; near open todo `1aeb46b0`),
+2612.30697 (a planted, checkable rule's failure went with omitted commits, 85% against 39%; near
+entry 12),
+2612.30297 (files a confined tool writes run later outside the confinement; inber's write tools
+are in tool-store),
+2612.29776, 2612.30161, 2612.30721, 2612.29904, 2612.30197, 2612.31089, 2612.30884,
+2612.30224 and 2612.27680.
+
+Upstream since the last run. codex #69797 is written up in `docs/comparisons/codex.md`, with 11
+other codex PRs read there; the report's 50 codex commits reach back past the last run. opencode
+#74413 (idle compaction deleted on measured cost) is in `docs/comparisons/opencode.md`, with
+#74387 and four others read. The gap from the last run to the report's oldest opencode commit
+was 221 commits, listed with `gh api`; 7 titles were left after dropping chore, test, docs,
+perf, refactor, desktop, TUI and web work. Claude Code: mods updates only since 2.1.353. dexto:
+#1502 and #1503 (app and project inventory). goose, gemini-cli, cline and aider: nothing since
+the last run.
+
+One new inber todo, `cba245be-2a4e-4040-aada-b4cb42f5ab2a`: a stop does not stop the rest of a
+tool batch (`agent/agent_run.go:434-588`), read in the code and in the archived tool-store's
+`write_file`, with prediction_000914 (90%, read); it could not be run, because inber does not
+build (todo `31ce8258`). None were held back by the cap of three. One open todo gained evidence:
+`939d5fdc` (codex #69797). The job's prompt still names port 8191 (open todo `45159e82`); this
+run used `localhost:8160/issues/items` with the service principal token.

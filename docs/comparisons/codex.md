@@ -557,3 +557,32 @@ Read, nothing for inber: #69503 (turn metadata across thread reverts; inber has 
 session), #69499 and #69505 (which machine owns an edit or an image), #69508 (`has_output_schema`
 on turn-start metadata), #69534, #69525, #69577, #69541, and the TUI changes #69471, #69540,
 #69546 and #69562.
+
+## Harness-watch — 2026-12-21 ([#69797](https://github.com/openai/codex/pull/69797)): a message that must arrive is fitted first, or the call fails
+
+codex's Guardian reviewer reads posts sent to it, such as "Stop the release", and could lose one
+when the input budget had room only for a truncation warning. It now reserves room for the whole
+batch of unread posts beside the review mail before it adds optional transcript history, keeps
+the batch across compaction retries, and moves its inbox cursor only once the posts are
+recorded. If the batch still cannot fit, the call returns `ContextWindowExceeded` instead of
+going out without it.
+
+inber has both halves of this problem and has settled neither. Its emergency head-drop keeps the
+last `KeepRecentTurns*2` messages by count and cuts at the first message that starts a user turn
+(`engine/build.go:134-158`); a mid-turn steer counts as one (`conversation/message_utils.go:20-23`),
+so the cut can land there (open todo `b3ef9c69`). And a retry after a context-length error that
+still does not fit is sent anyway (`agent/agent_run.go:216-226`, open todo `939d5fdc`, whose
+step 2, retry or fail, is the operator's).
+
+- **What inber should consider:** codex is the second harness, after cline #12804, to fail
+  rather than send a request without the part it must carry. That is evidence for one answer to
+  `939d5fdc`, not the decision. A fix along codex's lines has to decide which of inber's
+  messages must arrive: the user's prompt, a steer, a finished child's result. Added to
+  `939d5fdc`; no new todo.
+
+Read, nothing for inber: #69793 and #69790 (more Guardian review context; inber has no reviewer
+model), #69733 (MCP discovery while slow servers start; inber starts a session's servers one
+after another, each call bounded at 30 seconds, `server/session_mcp.go:86-110`,
+`tools/mcp/client.go:54`), #69726 (a client can refuse implicit project trust; inber has no
+trust step), #69799 (host-set sub-agent limits), #69705 (Code Mode catalogs), #69666, #69723,
+#69720, #69722 and #69811.

@@ -1763,3 +1763,25 @@ Also from the 133 commits between the last run and the report's oldest (listed w
 #73580 reverts #71301, whose prompt told agents to use the question tool for user decisions,
 after one report went from no questions a day to nine by midday. Every other title was desktop,
 web, TUI, terminal, perf, chore or docs.
+
+## Harness-watch — 2026-12-21 ([#74413](https://github.com/anomalyco/opencode/pull/74413)): idle compaction removed, on measured cost
+
+opencode has deleted the idle compaction that #71266 added (the 2026-12-15 section above). Its
+pull request says a replay of past sessions and an audit of its cache records showed the savings
+"collapse under the 30m TTL gate and are heavily skewed toward automated and multi-day sessions,
+while most interactive sessions break even or lose money." The flag was opt-in and unused.
+Compaction prepared in the background near the size threshold stays.
+
+- **What inber should consider:** drop the plan the 2026-12-15 section left open, that if inber
+  moves to the 1-hour cache lifetime it should compact before the cache lapses. The one harness
+  that built it measured no gain on interactive sessions. The case still standing is a long
+  unattended session, such as an orchestrator that waits on children; measure it on that kind
+  of session before building anything. No todo.
+
+Also read: #74387 (Chat Completions history for strict chat templates: two user messages in a
+row merged, and parallel calls that all arrive at `index: 0`). inber's chat-completions route
+does not stream (the 2026-12-18 run), so the second cannot happen, and the first matters only
+for a server that enforces strict roles. inber sends OpenAI to its Responses endpoint, and its
+chat-completions providers are Google, OpenRouter and Ollama (`agent/clients.go:135-144`); the
+Ollama entry is unreachable (open todo `7ec4c2da`).
+#73743 (ACP quota errors), #74358, #74258 and #74246 were read and do not apply.
