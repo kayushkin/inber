@@ -697,6 +697,12 @@ that is real in the protocol and **not** demonstrated to be firing here. Confide
 that an enforcing account would 400 on inber's compaction path: 80%, inferred from the
 PR's stated motive plus the three call sites above.
 
+> (2026-12-22: no longer a question of account age on the newest models. Opus 5.6, Sonnet 5.6 and
+> Fable 5.2 return the 400 for everyone, and the dated beta name
+> `thinking-binding-controls-2026-08-01` is confirmed in Anthropic's docs. The list of three sites
+> above missed the one that runs every turn, `ManageStaging`. Filed as todo
+> `9efa5dcd-f5fb-488f-a97e-361813d8fdff`; see the 2026-12-22 section of `claude-code.md`.)
+
 **What inber should consider:** `drop_block` is strictly gentler than what inber does
 today. `conversation/repair.go:229-262` destroys *all* thinking and substitutes
 `"[thinking redacted]"`; the server-side drop removes only the invalidated blocks and

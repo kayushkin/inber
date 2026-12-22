@@ -1433,3 +1433,73 @@ tool batch (`agent/agent_run.go:434-588`), read in the code and in the archived 
 build (todo `31ce8258`). None were held back by the cap of three. One open todo gained evidence:
 `939d5fdc` (codex #69797). The job's prompt still names port 8191 (open todo `45159e82`); this
 run used `localhost:8160/issues/items` with the service principal token.
+
+## 28. A shorter answer is not a cheaper one: brevity instructions act on the text, not the reasoning ([2612.33786](https://arxiv.org/abs/2612.33786))
+
+"Shorter Answers Do Not Imply Less Generation", from the 22 December listing. The authors ran 19
+prompt constraints of the "be brief" kind over 432,000 calls to reasoning models and counted the
+answer and the reasoning apart. Eight of the 19 shortened the answer and left the reasoning as it
+was, and five made the reasoning longer. "No step-by-step reasoning" cut the answer to 0.38 of
+baseline while total generation rose to 1.17. On replayed episodes of a deployed summarizer, 8 of
+19 raised generation per query. Abstract read; the paper was not.
+
+- **What inber should consider:** inber's compaction prompt asks for a summary "under the token
+  limit" (`conversation/summary_generation.go:58`), and the cap of 800 to 1024 tokens holds the
+  model's thinking as well. Asking for fewer words, one fix open todo `3d1e56d0` allows, may
+  shorten the summary without making room for it. The cap or the effort setting has to move too.
+  Added to open todo `36eeea47`; no new todo.
+
+
+**2026-12-22 run.** One paper written up, entry 28. arXiv's Tuesday 22 December listing is new:
+the `new` pages of the same ten categories, new submissions and cross-lists, held 1,316 unique
+papers, none cited before. 379 passed a title filter and 30 abstracts were read. Hugging Face's
+list for 22 December has 36 entries, none cited before, and the list for the 21st has grown from
+27 to 36; titles read, no more abstracts. One web search each for lab posts and for papers found
+nothing new. Screened, nothing to add, near misses first:
+2612.34037 (memory that records which fact replaced which; near open todo `1fd97b5c`),
+2612.33038 (deleting a memory at the wrong grain removes valid facts with stale ones; near the
+same todo),
+2612.32722 (one model broke a rule it could still see in 64 of 72 trials once it had learned
+memories, against 0 of 8 with the rule alone; Opus 5.5 and GPT-6.1 did not; a guard in code
+blocked every attempt),
+2612.33911 (Lean models of a harness found real faults in how it handles context, concurrency and
+tool permissions; near entry 27),
+2612.32710 (303 fixed bugs in six agent frameworks: failing silently was the most common form),
+2612.33355 (the same stale sentence misled Claude models more from an instruction file than from a
+code comment, though the planned main test was not significant),
+2612.34839 (scoring rules that count retries can mark a repair as a failure),
+2612.31782 (24 to 34% of successful prompt injections left harm behind after a full snapshot
+restore),
+2612.34304, 2612.34054, 2612.34047, 2612.33345, 2612.33451, 2612.33685, 2612.33758, 2612.33775,
+2612.33776, 2612.33596, 2612.33934, 2612.33016, 2612.32947, 2612.32716, 2612.32538, 2612.32257,
+2612.31933, 2612.31834, 2612.31379, 2612.34437 and 2612.35337.
+
+Upstream since the last run. Claude Code 2.1.354 and 2.1.355, with the Claude 5.6 models, are
+written up in `docs/comparisons/claude-code.md`; the 2026-09-02 section of
+`docs/comparisons/opencode.md` has a dated correction. The report again held only the newest 50
+commits for codex and opencode (todo `1a9deb57`), so both gaps were listed with `gh api`.
+codex: 64 commits, titles read, eight pull request descriptions read. #69901 (a stall before the
+stream opens had no deadline) does not apply: inber's watchdog is armed before the request is sent
+(`agent/agent_run.go:259-266`), and the OpenAI routes have a flat 120-second timeout (todo
+`69f05f89`). #69833 (one line of invalid UTF-8 stopped the reading of an MCP server's error
+output) does not apply: Go's scanner passes such bytes through (`tools/mcp/client.go:181-187`).
+#69975, #70036, #69902, #69955, #69866 and #69894 were read.
+opencode: 440 commits. 80 titles were left after dropping perf, refactor, chore, test, docs,
+desktop, TUI and web work, and 12 descriptions were read. #74842 and #74753 (the new stop reason
+`schema_enforcement_failed`) need structured outputs or strict tools, which inber does not send.
+#71620 (a closing tag inside a compaction summary ended its wrapper early) does not apply as
+written: inber's summary block has a header line and no closing tag
+(`conversation/summarize.go:107`). #73502 (a schema that advertised a limit of 0 the tool
+refused) is the shape of open todo `3894ac0a`. #72674, #73127, #73649, #74292, #74479, #74847,
+#74896 and #70481 were read.
+gemini-cli: #30978 (a build fix). dexto: #1505 (app services). goose, cline and aider: nothing
+since the last run; goose #13551, merged earlier, is cited for the thinking-block error.
+
+Two new inber todos, `9efa5dcd-f5fb-488f-a97e-361813d8fdff` (inber's own pruning makes the next
+request a 400 on the newest Claude models) and `5161f7fc-61b0-4a7f-a9be-70c4fb1c0579` (the stream
+watchdog cannot see pings). None were held back by the cap of three. inber does not build (todo
+`31ce8258`), so both were measured on copies of its code in a throwaway module, and the API's
+refusal itself was read, not run. Seven open todos gained evidence: `c0947fcd`, `cf3b6b4c`,
+`8754300f`, `4ad2254d`, `36eeea47`, `b19d2b9e` and `0769c4db`, whose fix is now live. The job's
+prompt still names port 8191 (open todo `45159e82`); this run used `localhost:8160/issues/items`
+with the service principal token.

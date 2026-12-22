@@ -1423,3 +1423,52 @@ files found' when the folder doesn't exist": inber's file tools come from the re
 tool-store repo, not from this one. Read and not checked: deeply nested tool input breaking
 every later message, and an MCP call run twice after another request's credentials were
 refused.
+
+## Harness-watch — 2026-12-22 (CC 2.1.354, Claude Opus 5.6 and Sonnet 5.6): history is now append-only, or the request is refused
+
+Two releases since the last run: 2.1.354
+([5871ec6e](https://github.com/anthropics/claude-code/commit/5871ec6e)), which moves the default
+Opus and Sonnet to 5.6, and 2.1.355 (no detail given). The models matter more to inber than the
+harness does.
+
+**A thinking block is good only behind the history it was written for.** On Opus 5.6, Sonnet 5.6
+and Fable 5.2, a request that sends back a thinking block after `system`, `tools` or an earlier
+message changed gets a 400; on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.1 it may
+([prefix checks](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks)).
+Thinking cannot be turned off on the 5.6 models. The 2026-09-02 section of `opencode.md` recorded
+this as a hazard for newer accounts and filed nothing. It is now the default for everyone on the
+newest models, and inber edits its history as routine: `ManageStaging` condenses tool results
+three user-role messages old on every turn (`conversation/staged.go:90-140`), the force-summary
+call drops the tools (`agent/agent_run.go:88`), and compaction replaces the head
+(`conversation/summarize.go:107-129`). Measured with inber's own staging files: after a first
+turn of three tool rounds, 3 of its 4 thinking blocks have a changed prefix on turn two. inber
+sends no `block_binding`, and the retry meant for this error can never match it
+(`internal/apiutil/apiutil.go:12`). Not live today: all 18 inber agents are set to Sonnet 4.5,
+Sonnet 4.6 or Opus 4.6.
+
+- **What inber should consider:** settle this before any agent moves to a current Claude model.
+  Either stop editing history on those models, or send `drop_block` and pay for it in repeated
+  reasoning and lost cache. Filed as todo `9efa5dcd-f5fb-488f-a97e-361813d8fdff`, with
+  prediction_000944 (90%, inferred).
+
+**A ping is a sign of life, if the client can see it.** 2.1.354 fixed "long replies on Microsoft
+Foundry and Google Vertex AI being cut off after 5 minutes while the server was still sending
+keep-alive pings." inber's stream watchdog (`agent/agent_run.go:272-275`) has the same fault at 15
+minutes. Its comment says a ping counts (`agent/agent.go:77-94`), but the SDK drops pings inside
+`Next()`. Measured on a copy of the loop with the pinned SDK: a stream of text deltas finished,
+and a stream of pings was cut off as silent.
+
+- **What inber should consider:** decide whether a ping counts as life, then make the code or the
+  comment say so. Filed as todo `5161f7fc-61b0-4a7f-a9be-70c4fb1c0579`.
+
+Added to open todos: `4ad2254d` (2.1.354 now tells the model that an interrupted call "had started
+and its outcome is unknown"), `c0947fcd` (the 5.6 models refuse both `disabled` and a budget),
+`8754300f` (dropping the tools is a refused request on these models; `tool_choice: none` is not),
+`36eeea47` (Anthropic asks for a `max_tokens` of at least 16,000 where Opus 5.6 compacts),
+`b19d2b9e` (cache reads at 0.05x) and `cf3b6b4c` (the documented error text).
+
+Checked against code, no fault in inber. "A failed tool call now stays an error when they rewrite
+its output": inber's rewrite hook changes the text and the error mark is set apart from it
+(`agent/agent_run.go:523-529`). The new stop reason `schema_enforcement_failed` needs structured
+outputs or strict tools, and inber sends neither. Read and not checked: NUL bytes in command
+output breaking later messages behind some gateways.
