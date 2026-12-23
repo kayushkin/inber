@@ -1503,3 +1503,62 @@ refusal itself was read, not run. Seven open todos gained evidence: `c0947fcd`, 
 `8754300f`, `4ad2254d`, `36eeea47`, `b19d2b9e` and `0769c4db`, whose fix is now live. The job's
 prompt still names port 8191 (open todo `45159e82`); this run used `localhost:8160/issues/items`
 with the service principal token.
+
+## 29. A permission prompt is also where people say what they want ([2612.36092](https://arxiv.org/abs/2612.36092))
+
+"Who Is Watching Now, LLM or Human?", from the 23 December listing. The authors studied 88,787
+Claude Code tasks and 1.14 million tool calls from before and after its auto mode arrived. People
+refused about 3.5% of edits. In 29% of refusals they typed text. Of 437 such texts, 64% changed the
+approach, scope or order of the work, and 5% mentioned a danger. Of the ones that redirected the
+work, 88% stated a requirement not given before, and the agent's next relevant action followed the
+text in 86% of cases. A classifier's block carries no such text. Abstract read, and the design
+section in part; it asks designers to keep "May this run?" apart from "Is this how you want it
+done?". dexto [#1506](https://github.com/truffle-ai/dexto/pull/1506) fixed a small case of the same
+thing: when an approval timed out, the host's message never reached the model.
+
+- **What inber should consider:** Assist mode still has no approver (open todo `c6dabd49`), and the
+  slot for one can answer only yes or no: `ApprovalFunc func(tool, input string) bool`
+  (`guard/guard.go:88-90`). Give the answer room for text before anything sets it, and pass that
+  text to the model as the person's words, not as tool output. Added to `c6dabd49`; no new todo.
+
+
+**2026-12-23 run.** One paper written up, entry 29. arXiv's Wednesday 23 December listing is new:
+the `new` pages of the same ten categories, new submissions and cross-lists, held 629 unique
+papers, none cited before. 277 passed a title filter and 47 abstracts were read. Hugging Face's
+list for 23 December has 42 entries, one cited before, and the list for the 22nd has grown from 36
+to 54; titles read. One web search each for lab posts and for harness posts found nothing new.
+Screened, nothing to add, near misses first:
+2612.36207 (three unsupported claims in a pull request's description made open-weight reviewers
+approve 14 to 15 points more bad code; Claude Sonnet 4.6, which inber runs, showed no such effect,
+so it is not evidence about inber's merge step),
+2612.35787 (deleting or correcting a repeated wrong answer in the history removes most later errors,
+while the user rejecting it does little),
+2612.36217 (a memory that settles conflicts when a fact is written; near open todo `1fd97b5c`),
+2612.36131 (an injected command can survive in shortened notes after its source is deleted; near
+open todo `421a8162`),
+2612.36177 (agents that rewrite their own prompt break the specification less when the tests that
+judge them are hidden),
+2612.37271 (tracing which harness step put what into an agent's context),
+2612.36015 (decoy tools that only a hijacked agent would call),
+2612.36100, 2612.36145, 2612.36154, 2612.36294, 2612.36303, 2612.36344, 2612.36371, 2612.36512,
+2612.36633, 2612.36688, 2612.36803, 2612.36815, 2612.36903, 2612.37318, 2612.37361, 2612.37485,
+2612.37536, 2612.37607, 2612.37611, 2612.37651, 2612.35583, 2612.35695 and 2612.35696.
+
+Upstream since the last run. opencode: 200 commits, listed with `gh api` because the report again
+held only the newest 50 (todo `1a9deb57`); ten descriptions read, written up in
+`docs/comparisons/opencode.md`. codex: 48 commits, titles read, nine descriptions read, none
+applying. #70124 (a steer that arrives while a step is being prepared) matters where a steer
+interrupts a request, which inber never does. #70142 (hook output marked as untrusted) is the
+subject of open todo `ceedbf75`. #70175 (a stalled directory walk blocked skill discovery) has no
+counterpart, since inber discovers no skills. #70114, #70122, #70149, #70153, #70158 and #70194
+were read. Claude Code: 2.1.356 and 2.1.357 say only "Bug fixes and reliability improvements"; the
+API's Resumable Messages are in `docs/comparisons/claude-code.md`. dexto: #1506, in entry 29.
+goose: #13811 and #14437 (desktop). gemini-cli: #30995 (its own CI). cline and aider: nothing since
+the last run.
+
+One new inber todo, `3dc809c5-9bd8-4943-a5bf-23d0e4b1a7cb` (a finished sub-agent's result names
+merge tools that do not exist, to parents that hold none). None were held back by the cap of three.
+Two open todos gained evidence: `a2c15e2d` and `c6dabd49`. The pruning measurement ran on a copy of
+the conversation package with a stub for the memory store, because inber does not build (todo
+`31ce8258`). The job's prompt still names port 8191 (open todo `45159e82`); this run used
+`localhost:8160/issues/items` with the service principal token.

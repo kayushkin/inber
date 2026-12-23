@@ -1472,3 +1472,27 @@ its output": inber's rewrite hook changes the text and the error mark is set apa
 (`agent/agent_run.go:523-529`). The new stop reason `schema_enforcement_failed` needs structured
 outputs or strict tools, and inber sends neither. Read and not checked: NUL bytes in command
 output breaking later messages behind some gateways.
+
+## Harness-watch — 2026-12-23 (Claude API, Resumable Messages): a reply cut off at the limit can be continued
+
+Claude Code 2.1.356 and 2.1.357 give no detail. The news is in the API: on 22 December Anthropic
+opened [Resumable Messages](https://platform.claude.com/docs/en/build-with-claude/resumption) in
+beta (`resumption-2026-10-08`). A reply that stops at `max_tokens`, at the server timeout or with
+`pause_turn` can return a token. The client sends the complete blocks back with it, and the model
+goes on from where it stopped, in the middle of a tool call if need be. No output is billed twice,
+but each resuming request pays for the earlier output as input
+([pricing](https://platform.claude.com/docs/en/build-with-claude/resumption-pricing)).
+
+inber ends the turn on that stop. It keeps the text, drops every tool call in the reply and returns
+`ErrReplyCutOffAtOutputLimit` (`agent/agent.go:616-623`), so a file too large for one reply is lost
+and the model has to write it again.
+
+- **What inber should consider:** nothing today. The 16 agents the live server lists run Sonnet 4.5,
+  Sonnet 4.6 or Opus 4.6, which can pause only after a server tool call, and inber uses none. Once agents move to a
+  Claude 5 model, this is the better answer to the cut-off than a larger fixed limit. It needs the
+  Go SDK's v2 (`betaresumption.WithResumes`, through `client.Beta.Messages`; inber pins v1.35.0) and
+  a cap on resumes per turn. It would not save the 800-1024 token compaction summary (todo
+  `36eeea47`): the docs say a short response might not get a token.
+
+The field `incomplete: true` on `content_block_stop`, which opencode #75447 handles, appears only
+when a request turns this beta on, so it cannot reach inber's stream reader now.

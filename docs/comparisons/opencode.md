@@ -1791,3 +1791,41 @@ for a server that enforces strict roles. inber sends OpenAI to its Responses end
 chat-completions providers are Google, OpenRouter and Ollama (`agent/clients.go:135-144`); the
 Ollama entry is unreachable (open todo `7ec4c2da`).
 #73743 (ACP quota errors), #74358, #74258 and #74246 were read and do not apply.
+
+## Harness-watch — 2026-12-23 ([#75467](https://github.com/anomalyco/opencode/pull/75467)): the harness, not the summarizer, records which children are running
+
+A compaction checkpoint in opencode now always lists the session's active subagents and running
+background jobs. The harness collects them when the compaction lands, and the prompt tells the
+summarizer not to repeat them. Until now this sat behind a flag (#65136).
+
+inber's summarizer is told nothing about running children, and the transcript it reads has often
+lost them already. A parent reads its child's session key in one place, the `spawn_agent` reply,
+and pruning replaces that reply with `[spawn_agent: dropped - too old, 211 bytes]`. Measured on a
+copy of the conversation package: the key is gone at the start of the next turn once the spawn
+was followed, in its own turn, by 7 more tool calls for the orchestrator role, 9 for the default,
+19 for a coder and 24 for a tester. The drop age counts user-role messages, and every batch of
+tool results is one (`conversation/staged.go:187-197`), so one busy turn is enough. The summarizer
+then sees `[tool_use: spawn_agent]` and the marker (`conversation/message_utils.go:164-171`). The
+orchestrator still gets the live session list every turn (`server/session_context.go:99-140`).
+Any other parent does not, and can no longer steer a child that is still running. The child's
+result does arrive, with agent, key and task, so the loss lasts only while the child runs.
+
+- **What inber should consider:** let the server supply the list of running children, at
+  compaction or on each turn, to every session that has any. That needs no list of tools exempt
+  from pruning. Added to open todo `a2c15e2d` with the measurement and a correction to one of its
+  lines; no new todo.
+
+**[#74327](https://github.com/anomalyco/opencode/pull/74327): a write's result carries its diff.**
+Reading inber's nearest counterpart, the result block a parent gets from a finished child, found a
+defect. The block ends `Actions: merge(workspace_id) | reject(workspace_id) | fix(workspace_id,
+instructions)` (`server/spawn_delivery.go:76`). No tool has those names, `fix_workspace` also needs
+an `agent`, and only the default agent holds the real tools (`server/agent_tools.go:23-31`), while
+the line goes to every parent. Filed as todo `3dc809c5-9bd8-4943-a5bf-23d0e4b1a7cb`.
+
+Checked, no fault in inber: #75447 and #74845 (a tool call run, or made up, from a reply that was
+cut off). inber runs tools only after the whole reply is in and only when it stopped with
+`tool_use` (`agent/agent.go:638`); a stream that ends early is open todo `2b6cb49e`. #75516 (MCP
+schemas whose key order changes between listings): Go writes map keys in sorted order. #69806 (shell
+blocks in command arguments), #71885 (a fork that brought back undone turns), #71736 and #75588
+concern features inber does not have or gets from the tool-store repo. #75506 (a fitted output
+limit on one-off requests) was read.
