@@ -442,6 +442,9 @@ measurable from inber's own `requests` table (`turns` against `status`), and a
 step-count abort with a stated reliability basis would be a different thing from
 a 50-call ceiling picked to stop a loop.
 
+*Corrected 2026-12-24:* `turns` counts tool calls, not steps (todo `0e1fbfac`), so the parameter
+cannot be measured from that table as it stands.
+
 ## 2. Replay cannot score a model switch
 
 [arXiv:2608.08239](https://arxiv.org/abs/2608.08239) — **The Replay Gap: Static

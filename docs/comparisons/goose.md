@@ -1769,6 +1769,11 @@ Live instance in `~/.inber/server/server.db`, request `124`: `turns=26`,
 against a 4,012 baseline for single-call requests. Across the `turns>=9` bucket,
 2,777 uncached tokens per call over 118 calls.
 
+*Corrected 2026-12-24:* `turns` in that table counts tool calls, not API calls (todo
+`0e1fbfac`). Retries aside, a turn makes at most one more API call than it makes tool calls, so
+request 124 made 27 or fewer, and paid full price for at least 8,424 tokens a call. The true figures cannot be read
+from the row. The breakpoint trace above does not depend on them.
+
 - **What inber should consider:** the transferable idea is *offset-based*
   placement — measure the second anchor a fixed distance behind the tail, not a
   fixed distance behind the head. Filed this run. Three things a fix has to

@@ -502,3 +502,21 @@ six times larger than its estimate. Not measured, and close to open todo `79d10f
 over the 1 MB NATS ceiling). [#30835](https://github.com/google-gemini/gemini-cli/pull/30835)
 and [#30870](https://github.com/google-gemini/gemini-cli/pull/30870) were read and have no
 counterpart in inber.
+
+## Harness-watch — 2026-12-24 ([#31036](https://github.com/google-gemini/gemini-cli/pull/31036)): a read-only command is judged by its arguments
+
+gemini-cli runs some shell commands without asking because they only read. This change closes ways
+to read outside the workspace through them: `grep -if/etc/passwd`, `find -files0-from`, PowerShell
+drive paths. The same file already refuses ripgrep's `--pre` and `--hostname-bin`, which run a
+program.
+
+inber judges by name alone. `CheckTool` receives the call's input and does not read it
+(`guard/guard.go:165-190`), and `isReadOnly` names `ripgrep` (`:321`). tool-store's `ripgrep` takes
+a free-text `flags` field and passes it on. Run today in a throwaway folder, `rg --pre sh` ran a
+script and `rg --pre rm` deleted every file it searched. No inber session can call the tool now:
+it was taken out of the registry (`tools/tools.go:39-41`) and nothing calls `tools.Ripgrep()`
+(`:62`). So this is a trap, not a live fault, and no todo was filed.
+
+- **What inber should consider:** before giving ripgrep back to an agent, take it off the read-only
+  list, or refuse `--pre`, `--hostname-bin` and `-z` in its flags. Otherwise Observe mode, which
+  promises no shell, would run any program the model names.

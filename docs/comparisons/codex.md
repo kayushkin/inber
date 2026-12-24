@@ -586,3 +586,37 @@ after another, each call bounded at 30 seconds, `server/session_mcp.go:86-110`,
 `tools/mcp/client.go:54`), #69726 (a client can refuse implicit project trust; inber has no
 trust step), #69799 (host-set sub-agent limits), #69705 (Code Mode catalogs), #69666, #69723,
 #69720, #69722 and #69811.
+
+## Harness-watch — 2026-12-24 ([#70403](https://github.com/openai/codex/pull/70403)): what a fork inherits is saved in the fork's own record
+
+A codex transcript can name an environment by a short ID. A resumed or forked session that had lost
+the table behind those IDs could give the same ID to another machine. codex now saves the table with
+the session, checks it on resume, and refuses a missing or conflicting entry rather than assign a
+new one.
+
+inber has one inherited value that is not saved. A fork of the same agent takes the model its
+parent's caller chose (`server/session_forking.go:67-76`). `recordChildSession` writes that model to
+the child's row only for kind `"fork"` (`:126-135`), and a fork made by `spawn_agent` is recorded as
+`"spawn"` (`server/spawn.go:293-294`, `:332`). So when the child is rebuilt from its row it goes
+back to its agent's own model, and nothing is logged. Read, not run; prediction_000954 (95%).
+
+- **What inber should consider:** save the model by the rule that inherits it (same agent, model
+  set), not by the row's kind. Filed as todo `46af2a45-23ed-48f0-8d60-f80097e1515f`.
+
+**[#70444](https://github.com/openai/codex/pull/70444): readiness is reported when asked for, not
+pushed.** Behind a flag, codex leaves an environment's status out of the prompt, because it can be
+stale by the time a tool runs, and answers it in lookups and tool results. inber writes each other
+session's running time and last turn into `[Context]` once per turn (`engine/fleet_status.go:44-49`,
+`engine/turn_prompt.go:136`), where the figures age through the turn. Added to open todo `3aa890b9`
+as evidence for its fourth option; no new todo.
+
+**[#70397](https://github.com/openai/codex/pull/70397): a declined command has no exit code**, so
+codex no longer shows `-1` for one. inber's nearest number that is not what it says is
+`requests.turns`, which holds the count of tool calls (`server/server.go:393`, `:420`,
+`server/spawn.go:412`) and goes to the bridge as `num_turns` (`server/api_bridge.go:492`). Of 196
+completed requests with an answer, 102 say 0. Filed as todo
+`0e1fbfac-6d33-493e-adfc-f700b3fbd1b3`.
+
+Read, nothing for inber: #70409 (an imported session resumes from its latest compaction summary;
+inber's stored transcript is already the compacted one), #70406 (the size of each context section
+recorded before they merge), #70394, #70348, #70342, #70337 and #70352.

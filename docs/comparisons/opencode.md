@@ -1829,3 +1829,29 @@ schemas whose key order changes between listings): Go writes map keys in sorted 
 blocks in command arguments), #71885 (a fork that brought back undone turns), #71736 and #75588
 concern features inber does not have or gets from the tool-store repo. #75506 (a fitted output
 limit on one-off requests) was read.
+
+## Harness-watch — 2026-12-24 ([#75827](https://github.com/anomalyco/opencode/pull/75827)): a report on a child covers this task, not its whole history
+
+When opencode had no recorded starting point for a sub-agent's run, for example after a restart,
+the report to the parent held the final message of every turn the child had ever finished. It now
+sends only the last one. Normal runs keep the starting point and are unchanged.
+
+inber's result to the parent is right: it is the text of the child's one turn. The memory it saves
+beside that result is not. `saveSpawnToMemory` lists "Key actions" from the start of the child's
+transcript and keeps ten (`server/spawn_delivery.go:174`, `:226-251`). A child spawned with
+`fork=true` starts with a copy of its parent's transcript (`server/session_forking.go:89`), so the
+ten are the parent's. The one forked child stored on this host inherited 11 tool calls and made
+none; by the same rule its memory would claim ten and "... and 1 more".
+
+- **What inber should consider:** record where the child's own work begins, and keep that mark
+  correct when compaction or pruning rewrites the list. Filed as todo
+  `6c4d4610-6aae-4bc1-9714-e9d3b8b8bc80`.
+
+Also read: [#75729](https://github.com/anomalyco/opencode/pull/75729) (a session search of several
+words now needs all of them: on 311,000 documents and 92 real queries, 91 still matched, queries
+with over 10,000 hits fell from 80 to 0, and the median time fell from 70 ms to 7 ms; worth
+copying if inber's memory search moves to a text index),
+[#75744](https://github.com/anomalyco/opencode/pull/75744) (waiting on sub-agents is now the
+default), #75741 (the web-fetch tool removed, since Code Mode's `fetch` does the same), #75802
+(a saved approval covers one method, not every command; inber saves no approvals), #75746,
+#75747, #75726 and #75836.

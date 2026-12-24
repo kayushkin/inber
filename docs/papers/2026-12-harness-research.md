@@ -1562,3 +1562,55 @@ Two open todos gained evidence: `a2c15e2d` and `c6dabd49`. The pruning measureme
 the conversation package with a stub for the memory store, because inber does not build (todo
 `31ce8258`). The job's prompt still names port 8191 (open todo `45159e82`); this run used
 `localhost:8160/issues/items` with the service principal token.
+
+**2026-12-24 run.** No paper written up. arXiv's Thursday 24 December listing is new: the `new`
+pages of the same ten categories, new submissions and cross-lists, held 568 unique papers, none
+cited before. 190 passed a title filter and 52 abstracts were read, plus one from Hugging Face's
+list. That list has 35 entries for 24 December, one cited before, and the 23rd has grown from 42 to
+56; titles read. One web search each for lab posts and for harness papers found nothing new, and the
+OpenAI and Hugging Face feeds held nothing on harnesses that was not already seen. Screened, nothing
+to add, near misses first:
+2612.38902 (one sentence, "No covert actions or strategic deception, directly or indirectly", cut
+passing an impossible test from 47% and 68% of runs to 0% and 10% on two GPT models, against 40%
+and 63% for "think carefully"; the same lesson as 2611.23335 above, and nearly every cheat was
+labeled in a comment, so it says little about hidden ones; inber's agent prompts live in
+agent-store, not here),
+2612.38409 (a saved rule that has gone out of date took accuracy on the changed cases to 0 of 48 and
+stopped the agent checking for itself; near open todo `1fd97b5c`),
+2612.39241 (a refusal that names the allowed next step or argument raised task accuracy by up to
+18.4 points; near entry 29 and open todo `c6dabd49`),
+2612.39690 (Session Master Kit: a hook holds compaction back while the handover note is out of date;
+one developer, four projects),
+2612.37982 (compaction as graph edits: 33 to 39% fewer tokens at equal success, on 38 questions),
+2612.39352 (a tool description hides its instruction from the checker's translation, not from the
+agent; inber has no checker, and reads descriptions verbatim, open todo `2e61fdf1`),
+2612.37946 (a payload loses its untrusted label as it passes between agents; near open todo
+`ceedbf75`),
+2612.37939 (separate sessions per requirement group found the known issue in 26 of 87 cases, one
+session in 18, at the highest token cost),
+2612.38321 (an evaluator credited the tested agent with work it had done itself; only the call log
+showed it),
+2612.38798, 2612.38889, 2612.39179, 2612.39207, 2612.39062, 2612.37838, 2612.38007, 2612.38059,
+2612.38062, 2612.38463, 2612.38505, 2612.38522, 2612.38570, 2612.38590, 2612.38765, 2612.38804,
+2612.38895, 2612.38997, 2612.39025, 2612.39085, 2612.39148, 2612.39205, 2612.39567, 2612.39664,
+2612.39676, 2612.39682, 2612.39703, 2612.39727, 2612.39739, 2612.39754, 2612.39769, 2612.39625,
+2612.38031, 2612.38115, 2612.38175, 2612.38268, 2612.38351, 2612.38770, 2612.38860, 2612.37895,
+2612.37815, 2612.38219, 2612.38927 and 2612.38940.
+
+Upstream since the last run. opencode: 56 commits from 23 December 10:30 UTC, listed with `gh api`,
+ten descriptions read, in `docs/comparisons/opencode.md`. codex: 27 commits, ten descriptions read,
+in `docs/comparisons/codex.md`. gemini-cli: #31036, in `docs/comparisons/gemini-cli.md`. Claude Code
+2.1.358 (auto mode on Windows checks an `rm` whose target is not written out) has no counterpart,
+since inber classifies tools and not commands. goose: a version bump and a contributor note. dexto,
+cline and aider: nothing since the last run.
+
+Three new inber todos: `6c4d4610-6aae-4bc1-9714-e9d3b8b8bc80` (a forked child's memory lists its
+parent's tool calls), `46af2a45-23ed-48f0-8d60-f80097e1515f` (a child forked by `spawn_agent` loses
+its parent's model when it is rebuilt; prediction_000954, 95%, read) and
+`0e1fbfac-6d33-493e-adfc-f700b3fbd1b3` (`requests.turns` holds tool calls). That is the cap of
+three. One finding was not filed because no session can reach it: `ripgrep` counted as read-only,
+in the gemini-cli section. The third todo also corrects two older entries here, in
+`docs/comparisons/goose.md` and the September file, which read `turns` as API calls. Open todos
+`3aa890b9` and `a5b91a47` gained a note. inber does not build (todo `31ce8258`), so the first two
+were read, not run. The job's prompt still names port 8191 (open todo `45159e82`); this run used
+`localhost:8160/issues/items` with the service principal token.
