@@ -2197,6 +2197,8 @@ only thing that would stop a later reader re-screening them, so here are the fou
   `session/workspace.go:58,84,116,119`, `engine/lifecycle.go:273`, `server/store.go:26`), and
   `~/.inber/sessions.db` is world-readable now. Single-user host, so this is hygiene and not
   exposure — not filed, and the reason is stated rather than left implied.
+  *Corrected 2026-12-25:* the reason was wrong. nginx and Postgres run on this host under their own
+  accounts and can read these files. Filed as todo `d2074bcf`, from codex #70646.
 - **#11427 (`ab6e6c02`)** — pairing codes moved out of plaintext config into secret storage, and
   `consume_pending_code`'s four-step read-modify-write collapsed into one closure under a lock so
   two racing redemptions of a one-time code cannot both succeed. **The migration is the part worth
@@ -2495,3 +2497,15 @@ no text block.
 - **What inber should consider:** refuse a blank summary the way a refused one is refused
   (`:105-107`): an error, and the transcript kept. Filed as todo
   `eebdf670-3e2b-4ffa-a2a4-977ac0536065`, which lists what a fix has to decide.
+
+## Harness-watch — 2026-12-25 ([#14351](https://github.com/aaif-goose/goose/pull/14351)): input whose run died is not sent again
+
+goose now runs outside agents (ACP) on a short step list of their own. One rule in it applies beyond
+that. Input is marked submitted, then completed. A run that finds input submitted and not completed
+does not send it again: it says the last turn was interrupted and leaves the resend to the user.
+
+inber's nearest gap is open todo `2a7831d5`: a turn killed by a deploy is recorded as completed, so
+nothing later can tell that it died.
+
+- **What inber should consider:** when that todo is worked, the two marks are the smallest record that
+  answers "did this input get a reply". No new todo.

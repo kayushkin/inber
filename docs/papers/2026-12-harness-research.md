@@ -1614,3 +1614,62 @@ in the gemini-cli section. The third todo also corrects two older entries here, 
 `3aa890b9` and `a5b91a47` gained a note. inber does not build (todo `31ce8258`), so the first two
 were read, not run. The job's prompt still names port 8191 (open todo `45159e82`); this run used
 `localhost:8160/issues/items` with the service principal token.
+
+**2026-12-25 run.** One paper used, as evidence for an open todo.
+
+**A handoff changes how firm a claim is ([2612.40097](https://arxiv.org/abs/2612.40097), read in
+part).** Over 360 tasks, 242 of 1,440 handoffs between agents (16.8%) changed a claim's status with no
+reason: a requirement became a suggestion, or an open question a conclusion. Readers of a handoff that
+kept every topic still reversed 117 of 358 decisions (32.7%). Checking the draft against the record
+cut the shift by 9.2 points and repeating a caveat word for word by 8.3, though neither clearly made
+the later decisions more accurate. inber's compaction prompt asks for "key decisions" and "unresolved
+questions" (`conversation/summary_generation.go:43-48`) and never asks that a requirement stay one.
+
+- **What inber should consider:** ask the summarizer for the user's requirements and limits in their
+  own words. Added to open todo `421a8162`.
+
+arXiv's Friday 25 December listing is new: the `new` pages of the same ten categories, new submissions
+and cross-lists, held 512 unique papers, none cited before. 177 passed a title filter and 59 abstracts
+were read, 25 of them only in their first lines. Hugging Face's list has 39 entries for 25 December,
+two cited before; titles read. One web search each for harness and context papers found nothing new.
+The OpenAI and Hugging Face feeds and Anthropic's API release notes held nothing on harnesses since
+the last run. Anthropic's engineering page returned no links to read. Screened, nothing to add, near
+misses first:
+2612.41450 (RSIBench, read in part: seven models revise their own copy of the Pi harness and are
+scored on unseen tasks; all nine runs whose accepted edits stayed in the loop, session or tool code
+improved, against four of six that changed only prompts, and no single part helped all four models
+tested on it),
+2612.39844 (DiffScope, read in part: with the model fixed, ten harnesses let through unauthorized
+effects in 0.2% to 13.8% of runs on one model and 5.8% to 17.0% on another, and a plain prohibition
+did not stop it; it judges effects, where inber's guard judges tool names),
+2612.40969 (three to four model calls per request, or three agents voting, cost 1.3 to 4.5 times a
+single call with no gain found on 960 multiple-choice questions),
+2612.40629 and 2612.40743 (what a memory or summary says is not permission to act; near open todos
+`ceedbf75` and `90296699`),
+2612.41075 (a deleted memory can often be recovered from what was derived from it; near open todo
+`a79846dd`),
+2612.41397 (two add-ons that pass review alone and do harm together),
+2612.41406 (a stored record is tried only after attempts without it fail),
+2612.40515 (telling a writer which numbers are wrong fixed 0 of 35; giving the right values fixed 33),
+2612.41217 (scripts an agent writes, runs and leaves out of its patch),
+2612.40302, 2612.40396, 2612.40453, 2612.40487, 2612.40519, 2612.40537, 2612.40575, 2612.40671,
+2612.40693, 2612.40708, 2612.40924, 2612.41014, 2612.41020, 2612.41276, 2612.41317, 2612.41320,
+2612.41368, 2612.40094, 2612.40035, 2612.39801, 2612.40634, 2612.41207, 2612.41291, 2612.39883,
+2612.40020, 2612.40054, 2612.40182, 2612.40269, 2612.40277, 2612.40356, 2612.40465, 2612.40566,
+2612.40577, 2612.40619, 2612.40648, 2612.40707, 2612.40763, 2612.40789, 2612.40869, 2612.41016,
+2612.41113, 2612.40000, 2612.40527, 2612.40776, 2612.41435, 2612.40251, 2612.39825 and 2612.39862.
+
+Upstream since the last run (24 December, 10:30 UTC), listed with `gh api`. codex: 21 commits, twelve
+descriptions read, in `docs/comparisons/codex.md`. opencode: 62 commits, 17 descriptions read, in
+`docs/comparisons/opencode.md`. goose: #14351, in `docs/comparisons/goose.md`. Claude Code: five
+commits to its `mods/` folder and no new changelog entry. gemini-cli, dexto, cline and aider: nothing.
+
+Three new inber todos, the cap: `2959c54b-01cc-4501-9b16-80b404f64571` (MCP calls stop at 30 seconds;
+`generate_image` takes longer), `49449eb9-2dad-4625-95b4-542f3b7f3d9c` (an MCP write that never
+returns) and `d2074bcf-ef28-4cbf-81b0-947bd8951e35` (transcripts readable by other accounts). The
+first two were reproduced in a throwaway module holding inber's own `client.go`; the third was read
+from file modes. One finding was held back from the queue and went to an open todo instead:
+`model_context_window_exceeded`, in `6b4a9ab5`. Open todos `fb0dd7cc`, `36eeea47` and `421a8162` also
+gained a note, and the first a correction: its package has a caller now. The job's prompt still names
+port 8191 (open todo `45159e82`); this run used `localhost:8160/issues/items` with the service
+principal token.

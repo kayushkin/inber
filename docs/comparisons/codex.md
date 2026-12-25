@@ -620,3 +620,38 @@ completed requests with an answer, 102 say 0. Filed as todo
 Read, nothing for inber: #70409 (an imported session resumes from its latest compaction summary;
 inber's stored transcript is already the compacted one), #70406 (the size of each context section
 recorded before they merge), #70394, #70348, #70342, #70337 and #70352.
+
+## Harness-watch — 2026-12-25 ([#70628](https://github.com/openai/codex/pull/70628)): one bad MCP reply fails one call, not the connection
+
+A single MCP reply over 8 MiB used to close codex's connection to that server, and every other call
+on it failed too. codex now reads past the long line, finds which call it answers, and fails only
+that call. The error warns that the tool may already have done its work.
+
+inber's line limit is 64 MiB, and a longer line still ends the connection. Open todo `fb0dd7cc` asks
+about that and now carries codex's answer. Reading the same client turned up two faults that can
+happen sooner. Both were reproduced today with the unmodified `tools/mcp/client.go`:
+
+- **Every call is given up on after 30 seconds** (`tools/mcp/client.go:54`, `:385-386`) when the turn
+  has no deadline, and a bridge session's turn has none. The bridge's `generate_image` took 66 to 187
+  seconds in the four real calls on record. The picture is still made and shown to the person, while
+  the model is told the call failed. inber's two stored calls passed at 19.6 and 23.8 seconds, for a
+  green circle and a flat cat. Two earlier entries here call the 30 seconds "the same default" as
+  another harness's; neither checked it against a tool inber is given.
+- **The request is written under the client's lock with no deadline** (`:365-373`). With a server
+  that had stopped reading, a 1 MiB call with a 2-second deadline was still blocked after 40 seconds,
+  and so was a small call made after it.
+
+- **What inber should consider:** a limit that fits the tool, a `notifications/cancelled` when it
+  gives up (the MCP specification asks for one), and writes that respect the call's deadline. Filed as
+  todos `2959c54b-01cc-4501-9b16-80b404f64571` and `49449eb9-2dad-4625-95b4-542f3b7f3d9c`.
+
+**[#70646](https://github.com/openai/codex/pull/70646): new session logs are readable by their owner
+only** (0600, folders 0700). inber creates transcripts, its databases and its logs 0644 in 0755
+folders (`session/session.go:107-125`, `server/session_management.go:162-171`). An earlier entry in
+`goose.md` left this unfiled because the host has one user. It has one person, but nginx and Postgres
+run under accounts of their own, and both can read all 365 stored transcripts. Filed as todo
+`d2074bcf-ef28-4cbf-81b0-947bd8951e35`.
+
+Read, nothing for inber: #70549 (a worker keeps an offline remote machine in its list), #70539 (plugin
+reads tied to one filesystem), #70544 (two writers creating one folder; Go's `MkdirAll` allows it),
+#70552, #70545, #70558, #70606, #70557, #70550 and #70541.

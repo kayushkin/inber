@@ -1855,3 +1855,27 @@ copying if inber's memory search moves to a text index),
 default), #75741 (the web-fetch tool removed, since Code Mode's `fetch` does the same), #75802
 (a saved approval covers one method, not every command; inber saves no approvals), #75746,
 #75747, #75726 and #75836.
+
+## Harness-watch — 2026-12-25 ([#72456](https://github.com/anomalyco/opencode/pull/72456)): the summary always gets 16,000 tokens
+
+A user's small compaction buffer (2,000) had become the summary's output limit, so on a model with a
+1M window every summary was cut off and failed. opencode now keeps at least 16,000 tokens for it.
+inber allows 800 to 1,024 (`conversation/summarize_config.go`), and on Claude 5 models the thinking
+comes out of the same allowance.
+
+- **What inber should consider:** a floor of this size. Added to open todo `36eeea47`; no new todo.
+
+**[#75907](https://github.com/anomalyco/opencode/pull/75907): three more wordings of the overflow
+error.** inber's list (`agent/agent.go:111-120`) has the wording Anthropic documents, "prompt is too
+long". The same Anthropic page names a stop reason that no inber Go file mentions,
+`model_context_window_exceeded`: the reply reached the window. inber ends that turn as an error at
+`agent/agent.go:654`, stores an empty answer and marks the model unhealthy. Added to open todo
+`6b4a9ab5`, which asks the same about three other stop reasons.
+
+Also read: [#76125](https://github.com/anomalyco/opencode/pull/76125) (a tool-list change announced
+during the first listing is no longer lost; inber ignores every such notice, `tools/mcp/client.go:217`,
+and the bridge's servers never send one), [#75991](https://github.com/anomalyco/opencode/pull/75991)
+(search operators typed by a model are now plain words: 79 syntax errors fell to 0 over 690 trials at
+equal accuracy), #76006 (a terminal program that ignores the hang-up signal is killed after 3
+seconds), #76122, #76104, #76093, #76044, #75966, #75959, #75954, #75941, #75930, #75833, #76014 and #76015. The rest
+is desktop work and the Rust port of the provider library.
