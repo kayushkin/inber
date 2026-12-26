@@ -1673,3 +1673,46 @@ from file modes. One finding was held back from the queue and went to an open to
 gained a note, and the first a correction: its package has a caller now. The job's prompt still names
 port 8191 (open todo `45159e82`); this run used `localhost:8160/issues/items` with the service
 principal token.
+
+## 30. After a timeout, a model that can look repeats a write 0.5% of the time, and one that cannot repeats it 56% ([2609.29095](https://arxiv.org/abs/2609.29095))
+
+"Where Does Exactly-Once Live?", 24 September, so older than this file; not cited here before. The
+authors ran 25,930 episodes in which a write timed out or failed and may still have happened. When
+the model could look up the result, frontier models almost never repeated the write (0.5%). When the
+request was still running they repeated it in 56% of episodes, because they looked and found nothing
+yet. The harness made little difference. A key sent with each write, so that the server can recognize
+a repeat, cut repeats to 0% with one model in four harnesses. Retries made by the harness, unseen by
+the model, raised them to 50%. One warning: a note that the harness would verify before a retry made a
+model bolder, and its repeats of late writes rose from 50% to 71%. Abstract, recovery results and
+advice to harness builders read.
+
+- **What inber should consider:** its two cases need different answers. After a restart the model can
+  usually look, so an honest "outcome unknown, check first" may be enough (open todo `4ad2254d`). An
+  MCP call given up on after 30 seconds is still running (open todo `2959c54b`), and there wording will
+  not do it: wait longer, or send a key the server honors. inber sends none (`tools/mcp/client.go:424`).
+  Added to both; no new todo.
+
+**2026-12-26 run.** One paper written up, entry 30. There is no new arXiv listing: the `new` pages of
+the same ten categories still show Friday 25 December, screened yesterday. Hugging Face has no list for
+26 December, and the 25th has grown from 39 entries to 42; titles read. Three web searches found
+entry 30 and nothing newer. The OpenAI and Hugging Face feeds and Anthropic's API release notes hold
+nothing on harnesses since the last run. Anthropic's engineering page returned no links. DeepMind's
+feed, not read by earlier runs, has one post on the subject, of 22 December: a [security oversight
+agent](https://deepmind.google/blog/bringing-real-time-security-oversight-to-ai-agents/) that checks
+each action before it runs. Code makes most of the decisions and asks a model only narrow questions;
+DeepMind says attacks got through four times less often than with a monitor that is only a model, and
+that nearly 99% of actions pass without a pause (its own figures; the post was read, the white paper
+was not). inber's guard judges tool names and has no approver to ask (open todo `c6dabd49`); when one
+is built, this is a reason to let code decide first.
+
+Upstream since the last run (25 December, 10:30 UTC), listed with `gh api`. opencode: 58 commits, 26
+descriptions read, in `docs/comparisons/opencode.md`. codex: #70849 (a test) and #70850 (a metric).
+Claude Code: two commits to its `mods/` folder and no new changelog entry. goose, gemini-cli, dexto,
+cline and aider: nothing.
+
+Two new inber todos: `9babbea5-d793-4ca4-9227-fc437ff884c1` (a finished Anthropic reply is lost when
+the connection fails after `message_stop`) and `8e74eb4e-12c3-40df-a0c9-36b65dcd2299` (an empty reply
+marked `tool_calls` is asked for again up to 50 times). None were held back. Both were reproduced in a
+throwaway module holding inber's own files, because inber does not build (todo `31ce8258`). Open todos
+`1bbdf8c0`, `4ad2254d` and `2959c54b` gained a note. The job's prompt still names port 8191 (open todo
+`45159e82`); this run used `localhost:8160/issues/items` with the service principal token.

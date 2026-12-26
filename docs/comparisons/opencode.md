@@ -1879,3 +1879,40 @@ and the bridge's servers never send one), [#75991](https://github.com/anomalyco/
 equal accuracy), #76006 (a terminal program that ignores the hang-up signal is killed after 3
 seconds), #76122, #76104, #76093, #76044, #75966, #75959, #75954, #75941, #75930, #75833, #76014 and #76015. The rest
 is desktop work and the Rust port of the provider library.
+
+## Harness-watch — 2026-12-26 ([#75889](https://github.com/anomalyco/opencode/pull/75889)): an Anthropic reply is finished at `message_stop`
+
+opencode read an Anthropic reply until the server closed the connection. If the connection reset or
+went silent after `message_stop`, it failed a finished reply and paid for it again. It now stops at
+`message_stop`.
+
+inber reads on in the same way (`agent/agent_run.go:272-299`) and calls any later error a cut-off
+reply. Reproduced today with inber's own `agent` package and a local server that sent a whole reply
+and then reset, or stayed open. The turn failed, the reply's tool call never ran, its tokens were not
+counted, and the transcript said "[response cut off]". An open connection holds the turn for the full
+15-minute idle limit. The 2026-12-15 section of `codex.md` has the same fault on the Responses routes
+(open todo `1bbdf8c0`).
+
+- **What inber should consider:** treat `message_stop` as the end of the reply. Filed as todo
+  `9babbea5-d793-4ca4-9227-fc437ff884c1`. The opposite fault on this loop, a body that ends without
+  `message_stop` and passes as a success, is open todo `2b6cb49e`; one record of whether it was seen
+  answers both.
+
+**[#76166](https://github.com/anomalyco/opencode/pull/76166): an empty reply marked `tool_calls` is an
+empty reply.** opencode took one as a finished turn. inber asks again. Its empty-reply check looks only
+at `end_turn` (`engine/turn_openai.go:163`), so it stores two empty messages and repeats the call. With
+`turn_openai.go` run unchanged against a local server, one such reply cost 50 requests, against 1 for
+the same reply marked `stop`. A server that refuses the empty message ended the turn on the second
+request, and the empty messages stay in the session. The issue used a fake server, and no transcript
+stored here holds an empty message.
+
+- **What inber should consider:** check for an empty reply before looking at the stop reason. Filed as
+  todo `8e74eb4e-12c3-40df-a0c9-36b65dcd2299`.
+
+Also read, nothing for inber: #76121 (final text that arrives only in the closing event; inber's
+Responses reader already takes its text from there, `agent/codex_subscription.go:316-326`), #76150
+(a `./` in front of a glob matched nothing; inber no longer offers `ripgrep`, `tools/tools.go:39`),
+#76283 (a lowered context cap also cut the room for the reply; inber asks for a fixed 16,384 tokens),
+#76358 (a reload told the model the user had refused; near open todo `4ad2254d`), #76317, #76123,
+#76258, #76151, #76186, #76199, #76194, #72689, #76354, #76357, #76251, #76286, #69238, and the Rust
+port's #76256, #76261, #76308, #76310, #76314, #76323 and #76328.
