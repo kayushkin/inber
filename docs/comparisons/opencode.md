@@ -1893,7 +1893,8 @@ counted, and the transcript said "[response cut off]". An open connection holds 
 15-minute idle limit. The 2026-12-15 section of `codex.md` has the same fault on the Responses routes
 (open todo `1bbdf8c0`).
 
-- **What inber should consider:** treat `message_stop` as the end of the reply. Filed as todo
+- **What inber should consider:** treat `message_stop` as the end of the reply (corrected
+  2026-12-27: opencode took this fix back the next day; see that section). Filed as todo
   `9babbea5-d793-4ca4-9227-fc437ff884c1`. The opposite fault on this loop, a body that ends without
   `message_stop` and passes as a success, is open todo `2b6cb49e`; one record of whether it was seen
   answers both.
@@ -1916,3 +1917,39 @@ Responses reader already takes its text from there, `agent/codex_subscription.go
 #76358 (a reload told the model the user had refused; near open todo `4ad2254d`), #76317, #76123,
 #76258, #76151, #76186, #76199, #76194, #72689, #76354, #76357, #76251, #76286, #69238, and the Rust
 port's #76256, #76261, #76308, #76310, #76314, #76323 and #76328.
+
+## Harness-watch — 2026-12-27 ([#74440](https://github.com/anomalyco/opencode/pull/74440)): a provider's error can arrive inside a 200
+
+OpenAI-shaped providers can fail after they have answered 200, and then the error is in the body.
+OpenRouter [documents this](https://openrouter.ai/docs/api/reference/errors-and-debugging): the error
+is "at the top level or on the choice next to partial content". opencode already read an error object
+there. It now also takes a bare string and an error with no message, and reads `error.code` as an HTTP
+status only between 100 and 599, because providers send codes such as 0, 1261 and 400003.
+
+inber checks the status and nothing else (`agent/openai.go:112`), and its reply types have no `error`
+field (`agent/openai_types.go:65-78`). Reproduced today with `engine/turn_openai.go` unchanged against
+a local server. An error with no text, a rate limit or a full context included, ends the turn as
+"model ended its turn with an empty reply". An error beside partial text is a success, and the half
+sentence is the answer. If a tool call came with it, the tool never runs.
+
+- **What inber should consider:** read the error, and decide whether partial text is kept and marked
+  incomplete, as it is for `max_tokens`. Filed as todo `60b49161-430e-4387-88a6-c42fed7027df`. Not
+  live today: only `google`, `openrouter`, `ollama` and unnamed providers use this route, and no agent
+  runs on one.
+
+**[#76489](https://github.com/anomalyco/opencode/pull/76489): stopping at `message_stop` was taken
+back.** It closed the connection before the last packet, and an HTTP/1.1 connection closed that way
+cannot be used again. 12 of 15 providers lost it, which added 250 to 900 ms to the next request. The
+cost is not inber's on Anthropic: Go's client gets HTTP/2 there, and on HTTP/2 the same cancel kept the
+connection 5 times in 5 (0 in 5 on HTTP/1.1; both measured today).
+
+- **What inber should consider:** after `message_stop`, read on for up to 100 ms and ignore any error.
+  That kept the connection on both protocols, and codex does the same. Added to open todo `9babbea5`.
+
+Also read, nothing for inber: #75697 (a tool with no fields had no `properties` key, and LM Studio
+refused it; inber's `then` and sideband fields mean every tool has one), #70483 (retrying the MCP
+handshake with servers that speak only the newer protocol; inber speaks only the old one, recorded
+2026-12-01), #76460 (a stop now ends a background compaction; inber compacts inside the turn, under
+its context), #76515, #76513, #70267, #76487, #75843, #76605, #72487, #70767, #76363, #76509, #68594,
+#71829, #76421, #76371, #75576, #76359, #76246, #68904 and #71015. The rest are mostly
+desktop, TUI, plugin and refactoring work, read by title only.

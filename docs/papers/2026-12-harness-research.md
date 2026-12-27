@@ -1716,3 +1716,41 @@ marked `tool_calls` is asked for again up to 50 times). None were held back. Bot
 throwaway module holding inber's own files, because inber does not build (todo `31ce8258`). Open todos
 `1bbdf8c0`, `4ad2254d` and `2959c54b` gained a note. The job's prompt still names port 8191 (open todo
 `45159e82`); this run used `localhost:8160/issues/items` with the service principal token.
+
+## 31. A cached prefix that keeps changing costs more than no cache ([NeurIPS 2026 poster](https://neurips.cc/virtual/2026/162685))
+
+"Prefix Stability for Prompt Caching in LLM Agents: When It Helps and When It Backfires", one author,
+two production models, shown at an affinity event. Only the abstract was read; the paper sits behind a
+browser check. An agent that switches its system prompt between phases pays to write the cache and
+never reads it back. Measured cost: 24.9% more than with no caching. That is the 1.25x write price with
+nothing recovered.
+
+Worked out from Anthropic's prices, a block belongs in the cached prefix only if it comes back
+unchanged, in time, on more than 22% of requests (0.25 / 1.15). A change also rewrites everything after
+it, so the real bar is higher.
+
+inber's own records (`requests` in `server.db`): 167 requests used the cache, and 74 read nothing back.
+38 of those were a session's first request, 15 came after the five-minute lifetime, and 21 came within
+it, so something in the prefix had most likely changed. Caching still paid: over all 167 the cached
+part cost 0.36 of the uncached price. All of them are from before 4 May 2026, so this is not today's
+rate.
+
+- **What inber should consider:** use the 22% as the test for which memories sit in the cached prefix.
+  One picked by the text of each message will often fail it. Added to open todo
+  `21473046-c54b-4661-bc8f-7cb86fbc0bb4`; no new todo.
+
+**2026-12-27 run.** One paper written up, entry 31. There is no new arXiv listing: the `new` pages of
+cs.SE, cs.CL, cs.AI, cs.MA and cs.LG still show Friday 25 December. Hugging Face has no papers for the
+26th or 27th. Four web searches found entry 31 and nothing from the last week. The Claude API release
+notes and the OpenAI, Hugging Face and DeepMind feeds hold nothing new on harnesses.
+
+Upstream since 26 December, 10:00 UTC, listed with `gh api` and so past the report's limit of 50 per
+repo. opencode: 115 commits, 112 of them not named here before, 24 descriptions read, in
+`docs/comparisons/opencode.md`. codex: 94 new, 22 read, in `docs/comparisons/codex.md`. Claude Code:
+two commits to its `mods/` folder. goose, dexto, gemini-cli, cline and aider: nothing. Earlier runs
+covered their commits in this run's report, except goose #14495, a note for contributors.
+
+One new inber todo: `60b49161-430e-4387-88a6-c42fed7027df` (a provider error inside a 200 is dropped).
+None were held back. Open todos `9babbea5`, `ceedbf75` and `21473046` gained a note. The job's prompt
+still names port 8191 (open todo `45159e82`); this run used `localhost:8160/issues/items` with the
+service principal token.

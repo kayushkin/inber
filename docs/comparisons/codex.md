@@ -655,3 +655,25 @@ run under accounts of their own, and both can read all 365 stored transcripts. F
 Read, nothing for inber: #70549 (a worker keeps an offline remote machine in its list), #70539 (plugin
 reads tied to one filesystem), #70544 (two writers creating one folder; Go's `MkdirAll` allows it),
 #70552, #70545, #70558, #70606, #70557, #70550 and #70541.
+
+## Harness-watch — 2026-12-27 ([#71130](https://github.com/openai/codex/pull/71130), [#71037](https://github.com/openai/codex/pull/71037)): whose words are these? Two answers in one day
+
+94 commits since the last run, nearly all in the Python and TypeScript SDKs. Both can now hand a
+thread text the user did not type, such as a build log, and they disagree on its standing. Python's
+`add_context` puts it in as a tool output, with less authority than the user, and refuses while a turn
+is running. TypeScript's `queueContext` joins it to the question in one user message, and the docs now
+warn that a command in a queued log "would have the same authority as the user's question".
+
+inber does the second, without the warning. Text from other agents waits in a queue and is joined to
+the operator's next prompt as one user message (`server/session.go:158-160`).
+
+- **What inber should consider:** give such text less standing than the operator's. codex's way cannot
+  be copied as it is, because Anthropic refuses a tool result that answers no call. Added to open todo
+  `ceedbf75-fe23-43a2-aa2f-5fb90a5f67cd`.
+
+Also read, nothing for inber: #71104 and #71059 (a tool check that errors, times out or is cancelled
+blocks the call; the same rule open todo `c6dabd49` will need), #71099 and #71116 (a cost estimate
+says which rates are missing, where inber prices an unknown model at a flat rate, open todo
+`79e0551c`), #71117 and #71131 (one local repair of structured output, with no second turn), #71058
+(read-only tools may overlap, writers run alone; inber runs a batch in order), #71114, #71111, #71071,
+#71052, #71024, #71014, #71012, #71011, #71001, #71000, #70979, #70977 and #71089.
