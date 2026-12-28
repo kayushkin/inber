@@ -1953,3 +1953,37 @@ handshake with servers that speak only the newer protocol; inber speaks only the
 its context), #76515, #76513, #70267, #76487, #75843, #76605, #72487, #70767, #76363, #76509, #68594,
 #71829, #76421, #76371, #75576, #76359, #76246, #68904 and #71015. The rest are mostly
 desktop, TUI, plugin and refactoring work, read by title only.
+
+## Harness-watch — 2026-12-28 ([#76788](https://github.com/anomalyco/opencode/pull/76788), [#76664](https://github.com/anomalyco/opencode/pull/76664)): tool changes sent as messages, and a helper call that fails aloud
+
+**#76788** (behind a flag) stops editing the tool list during a conversation. It stores the list the
+session began with, compares it with the current one at each step, and sends what was added or removed
+as a message after the tool results. A model switch or a compaction starts a new list.
+
+- **What inber should consider:** the same shape for tools turned off in a live session. See the
+  2026-12-28 section of `claude-code.md`; added to open todo `9efa5dcd`.
+
+**#76664**: a helper that asks a model one question returned `""` or a cut-off text as if it were the
+answer. It now throws. It does not retry a reply that hit the length limit or the content filter, and it
+does retry an empty one. inber's memory extraction has the older behavior: a reply with no text returns
+with no log line, and the stop reason is never read (`conversation/extract.go:94-104`). Compaction does
+read it.
+
+- **What inber should consider:** log it, with the stop reason. It matters once extraction moves to a
+  Claude 5 model, whose thinking shares the same 1,024 tokens. Recorded in todo `f0bd77a2`.
+
+**Checked against code.** #71662 sends `{}` for a tool call that has no input. inber still ends the turn
+when a chat-completions reply gives an empty string for the arguments
+(`agent/openai_conversion.go:253-255`, first noted in `claude-code.md`); no provider inber uses has been
+shown to send one, so it stays prose. #76710 shortened tool-call ids over 40 characters when the model
+changes, because some Gemini gateways make ids of 1,000 and more and OpenAI's Responses API refuses any
+over 64. inber passes an id on at any length (`internal/toolid`, `agent/codex_subscription.go`), and no
+inber agent runs on Gemini. opencode took #76710 back the same day with four others (#76861), at the
+author's request, with no fault named.
+
+Also read, nothing for inber: #76799, #76709, #70441 (a slow token refresh is now kept; inber refreshes
+no tokens itself), #76677, #76687 (a 64 MiB cap on one stream event; inber's is 16 MiB and fails aloud),
+#71775 (Bedrock's wording for a full context; inber has no Bedrock route), #76647, #76815 (inber loads no
+instruction files on a read), #71965 (inber closes a session's MCP servers with it,
+`server/session.go:341-354`), #76761, #76081, #69650 and #76789. The rest are mostly desktop, terminal,
+Rust port and packaging work, read by title only.

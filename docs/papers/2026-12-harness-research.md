@@ -1754,3 +1754,50 @@ One new inber todo: `60b49161-430e-4387-88a6-c42fed7027df` (a provider error ins
 None were held back. Open todos `9babbea5`, `ceedbf75` and `21473046` gained a note. The job's prompt
 still names port 8191 (open todo `45159e82`); this run used `localhost:8160/issues/items` with the
 service principal token.
+
+## 32. Telling an agent that another is at work does little; doing the tasks one after the other does a lot ([2611.00314](https://arxiv.org/abs/2611.00314))
+
+"Decentralized Multi-Agent Coordination and Communication in Shared Codebases" (ParallACT), 30 October,
+so older than this file; not cited here before. Pairs of agents each got one task in the same
+repository. Some pairs fitted together and some conflicted. Share of runs that met both tasks, with
+Claude Code on Opus 4.8:
+
+| Setup | Conflicting tasks | Tasks that fit |
+|---|---|---|
+| one agent, both tasks | 62% | 86% |
+| two at once, unaware of each other | 16% | 57% |
+| two at once, told a peer exists | 26% | 60% |
+| two at once, best message channel | 32% | 77% |
+| one after the other | 54% | 77% |
+
+The gain from being told was not significant, and over six open-weight setups it was nil on conflicting
+tasks (19% and 19%). The message channel cost 2.23 times the single agent's tokens on conflicting tasks.
+One after the other cost about the same as working at once. Main results and prompts read, not the
+appendices.
+
+- **What inber should consider:** when two tasks may touch the same code, run the second after the
+  first. `ForkAndSpawn` starts one fork per task (`server/spawn.go:523-525`) and nothing in it asks
+  whether they overlap. The list of active agents that each turn carries (`engine/fleet_status.go:41-53`)
+  is close to the "told a peer exists" row, though it also gives the peer's task, which the paper did not
+  test. Added to open todo `3aa890b9`; no new todo.
+
+**2026-12-28 run.** One paper written up, entry 32. There is no new arXiv listing: the `new` pages of
+cs.SE, cs.CL, cs.AI, cs.MA and cs.LG still show Friday 25 December. Hugging Face's list for the 28th has
+15 papers; none is about coding agents, and one was cited before (2612.39241). Five web searches found
+entry 32 and nothing from the last week. Abstracts read, nothing to add: 2610.22869 (delegating to
+sub-agents helped most open models, and cost closed ones more for worse results) and 2609.40303 (on
+machine-learning tasks, elaborate harnesses did no better than one plain coding agent). The OpenAI,
+Hugging Face and DeepMind feeds and Anthropic's news page hold nothing new on harnesses, by title.
+
+Upstream since 27 December, 08:00 UTC, listed with `gh api`. opencode: 106 commits, 18 descriptions read,
+in `docs/comparisons/opencode.md`. codex: 40 commits, 13 read, in `docs/comparisons/codex.md`. Claude
+Code: two commits to its `mods/` folder; its section covers Anthropic's API docs. goose, dexto,
+gemini-cli, cline and aider: nothing. Earlier runs covered their commits in this run's report.
+
+Two new inber todos: `f0bd77a2-3387-4def-8693-557d084b6d58` (all four built-in default models are
+retired) and `00a872e5-303c-434b-931d-6d2cd9f2a2cf` (a one-shot call with a schema forces a tool that
+current models refuse). None were held back by the cap. Two possible faults stay as prose in
+`opencode.md` because nothing inber runs has been shown to reach them: empty tool arguments, and
+tool-call ids over 64 characters. Open todos `9efa5dcd` and `3aa890b9` gained a note. The job's prompt
+still names port 8191 (open todo `45159e82`); this run used `localhost:8160/issues/items` with the
+service principal token.

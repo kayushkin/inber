@@ -677,3 +677,14 @@ says which rates are missing, where inber prices an unknown model at a flat rate
 `79e0551c`), #71117 and #71131 (one local repair of structured output, with no second turn), #71058
 (read-only tools may overlap, writers run alone; inber runs a batch in order), #71114, #71111, #71071,
 #71052, #71024, #71014, #71012, #71011, #71001, #71000, #70979, #70977 and #71089.
+
+**2026-12-28 run.** 33 commits not named here before, 32 of them SDK or terminal work; 13 descriptions
+read. One idea is worth keeping. [#71220](https://github.com/openai/codex/pull/71220) runs a job that may
+use only the functions its caller supplies, and it asks the server to confirm the isolation before it
+sends the prompt; with no confirmation it raises an error. inber goes the other way when an agent's tool
+list is empty: it gives the agent every tool (open todo `83e084f8`).
+
+Also read, nothing for inber: #71221, #71218, #71217, #71205 (closes an MCP launcher's input before
+waiting for it; inber's order was measured on 2026-12-10 and left nothing running), #71139, #71122,
+#71110, #71230, #71222 (a failed turn no longer ends its text stream in silence; inber's stream sends an
+`error` event, `server/api_run.go:65-71`), #71210, #71215 and #71138.

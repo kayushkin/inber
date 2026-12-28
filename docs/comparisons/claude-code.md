@@ -1496,3 +1496,42 @@ and the model has to write it again.
 
 The field `incomplete: true` on `content_block_stop`, which opencode #75447 handles, appears only
 when a request turns this beta on, so it cannot reach inber's stream reader now.
+
+## Harness-watch — 2026-12-28 (Claude API, [model deprecations](https://platform.claude.com/docs/en/about-claude/model-deprecations)): most of inber's agents are set to a model Anthropic has retired
+
+Claude Code has only two commits to its `mods/` folder. The news is in the API docs, read for what
+the 5.6 models refuse. Anthropic retired Sonnet 4.5 on 30 November 2026 and Sonnet 4 on 15 June
+2026, and says "Requests to retired models fail". 14 of the 16 agents the live server lists are set to
+Sonnet 4.5. All four model ids written into inber's code are retired too:
+
+| Where | Model | Used when |
+|---|---|---|
+| `agent/models.go:167` | Sonnet 4 | memory extraction, after every turn (`conversation/extract.go:76-79`) |
+| `agent/registry/config.go:136` | Sonnet 4.5 | an agent has no model |
+| `engine/lifecycle.go:96` | Sonnet 4.5 | compaction with no session model |
+| `cmd/inber-server/main.go:273` | Sonnet 4.5 | the server finds no agents |
+
+Extraction is on by default, so by that page it has failed since June, with one log line each time. Not
+confirmed by a live call: inber's API key has no credit, and the API gave the same billing error for
+retired, live and made-up model ids. prediction_001060 holds the odds (95%, read).
+
+- **What inber should consider:** whether to hold a default model at all or refuse a session without
+  one, and which model the agents move to. Sonnet 4.6 and Opus 4.6 take inber's requests as they are
+  and stay until at least February 2027. The replacement Anthropic names, Sonnet 5.6, refuses several
+  things inber does: open todos `9efa5dcd`, `c0947fcd` and `8754300f`, and the one below. Filed as todo
+  `f0bd77a2-3387-4def-8693-557d084b6d58`.
+
+**A forced tool is refused.** Opus and Sonnet 5.5 and 5.6, Fable 5.1 and 5.2 and Mythos 5.1 and 5.2
+[answer 400](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#forcing-tool-use)
+to `tool_choice` of type `tool` or `any`. inber's one-shot endpoint gets its JSON that way for every
+model (`server/oneshot_schema.go:63-68`). Not live today: the default is Haiku 4.5, which accepts it.
+
+- **What inber should consider:** structured outputs, or `auto` with a strict tool and a check for a
+  reply without the call. Filed as todo `00a872e5-303c-434b-931d-6d2cd9f2a2cf`.
+
+**Instructions and tools can change without editing the prefix.** Anthropic's
+[mid-conversation messages](https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages)
+now work on Opus 4.8 and on Claude 5 models except Sonnet 5; the 2026-08-26 note in
+`agentic-design-patterns.md` had them on Opus 5 only. On the 5.6 models this is no longer just a cache
+saving, because an edited `system` or `tools` is an error. inber edits `tools` when a person turns a
+tool off in a live session (`engine/engine.go:377`). Added to open todo `9efa5dcd`.
