@@ -2165,6 +2165,8 @@ post-cache-boundary position — and it currently carries only fleet status and 
 > `engine/turn_prepare.go:107` — which is exactly the delivery channel the last sentence named. A
 > workspace whose `Primary` names no repository is now an error rather than an empty string, because
 > "" reached the engine as "no root is known" and sent relative paths back to the server's own cwd.
+> **[Corrected 2026-12-29: only one of the two callers has any effect.** `fix_workspace` sets both on a
+> copy of the config that nothing reads, and its child starts in a new worktree. Todo `7911b1a5`.**]**
 >
 > **Found while walking this entry, and in no document: `fix_workspace` picked its parent session by
 > ranging `g.sessions` for whichever session was Running.** The entry is about environment

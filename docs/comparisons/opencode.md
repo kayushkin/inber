@@ -1987,3 +1987,27 @@ no tokens itself), #76677, #76687 (a 64 MiB cap on one stream event; inber's is 
 instruction files on a read), #71965 (inber closes a session's MCP servers with it,
 `server/session.go:341-354`), #76761, #76081, #69650 and #76789. The rest are mostly desktop, terminal,
 Rust port and packaging work, read by title only.
+
+## Harness-watch — 2026-12-29 ([#77027](https://github.com/anomalyco/opencode/pull/77027), [#75927](https://github.com/anomalyco/opencode/pull/75927)): one sentence in a tool description, measured
+
+**#77027** added one sentence to the edit tool: "Concurrent edits to the same file are serialized, so
+non-overlapping edits can run in parallel." Over six models and about 300 runs, cost fell 10.4% (p = 0.027)
+and the pass rate did not change significantly. The behavior was already there; models did not know.
+
+- **What inber should consider:** nothing to change now. Its `edit_files` takes many edits in one call
+  and its description asks for that. The lesson is the method: a fact about a tool that the model cannot
+  see is worth a sentence, and worth measuring.
+
+**#75927** is in the 2026-12-29 section of `claude-code.md`, beside the inber fault it exposed.
+
+**Checked against code.** #76615: an agent file with settings and no text wiped the agent's prompt.
+inber replaces the prompt only when the override has text (`agent/registry/config.go`).
+
+Also read, nothing for inber: #75749 (warms a cache only where the model has explicit caching; inber
+warms none), #75987 (two answers to one permission request; inber has no approver, todo `c6dabd49`),
+#76980 (a script waiting for approval is no longer called "still running"), #77044, #77048, #77050,
+#77067 and #77072 (tools that act on sessions now ask first; inber's version is todo `9eeba694`), #76937,
+#76983, #77052, #77073, #77084, #77063, #77016, #77079, #76548, #76916, #68409, #71993, #76705, #76708,
+#76909, #77122 and #76914 (reads the end of a finished stream in the background to keep an HTTP/1.1
+connection; Anthropic streams left alone). The rest are mostly desktop, renaming and Rust port work, read
+by title only.

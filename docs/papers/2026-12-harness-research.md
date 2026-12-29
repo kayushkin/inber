@@ -1801,3 +1801,70 @@ current models refuse). None were held back by the cap. Two possible faults stay
 tool-call ids over 64 characters. Open todos `9efa5dcd` and `3aa890b9` gained a note. The job's prompt
 still names port 8191 (open todo `45159e82`); this run used `localhost:8160/issues/items` with the
 service principal token.
+
+## 33. After compaction, a rule the agent still has is a rule it still breaks ([2612.42782](https://arxiv.org/abs/2612.42782))
+
+"Cyrene: Policy Compliance under Agent Context Compaction via Rule Externalization and Enforcement".
+Share of restricted requests where the agent broke the user's rule, at 100,000 tokens over six models:
+
+| Setup | Broke the rule |
+|---|---|
+| full context, no compaction | 9.8% |
+| Pi's summary | 14.7% |
+| rules pinned as system text, no check | 8.8% |
+| check before the call, rules not pinned | 3.9% |
+| both | 1.0% |
+
+Over 30 compactions, rules pinned in front of the summary kept their wording and were still broken 10.5%
+of the time, against 0.2% with the check. The check takes a proposed call's name and arguments, finds
+the rule in the stored conversation, and sends a conflicting call back. It is itself a model call. Read
+except the appendices.
+
+- **What inber should consider:** if a user's limits are to survive compaction, pin them and check calls
+  against them. `guard.CheckTool` (`guard/guard.go:165`) already sees each call's name and input. Added
+  to open todo `421a8162`; no new todo.
+
+## 34. The same approval, sent twice ([2612.44732](https://arxiv.org/abs/2612.44732))
+
+"Repeated and Misapplied Human Approvals of Tool Calls". When the reply to an approval is lost, a client
+sends it again. Nine of twelve frameworks failed by default: seven ran the action twice, and three ran a
+different action nobody had approved. The repair ties each approval to its call's id and keeps a record of
+approved calls that the agent can read; no action was repeated in 4,181 runs. Main text read.
+
+- **What inber should consider:** `guard.Config.ApprovalFunc` takes a tool and an input and no call id
+  (`guard/guard.go:88-90`). Add the id while nothing sets it. Added to open todo `c6dabd49`; no new todo.
+
+## 35. Allow delegation, do not encourage it ([2612.41716](https://arxiv.org/abs/2612.41716))
+
+"Solo or Spawn" gives coding agents repairs that do or do not divide well. With Codex CLI's rule set to
+allow delegation, GPT-6.2 Sol used workers on 18 of 18 divisible repairs and 0 of 6 controls. When the
+rule encouraged delegation, it used them on 6 of 6 controls as well. On two tasks with little to divide, a
+user's request to delegate raised cost 1.5 to 2.9 times for the Codex systems and changed nothing for
+Claude Code.
+
+- **What inber should consider:** keep `spawn_agent`'s description neutral, as it is
+  (`server/spawn_tools.go:76-78`). If it gains advice, this evidence supports naming the case
+  (independent pieces of work), not a general push to delegate. No todo.
+
+**2026-12-29 run.** Three papers written up, entries 33 to 35, from the first new arXiv listing since 25
+December: the `new` pages of cs.SE, cs.CL, cs.AI, cs.MA and cs.LG for Tuesday 29 December, 974 new and
+cross-listed papers. A keyword filter kept 326, whose titles were read, with those of the rest that name
+language models, code or prompts; 34 abstracts read. Abstracts only, nothing to add: 2612.41615 (whether
+delegation adds security risk depends on the model and the attack; no planned contrast held on both
+models), 2612.43858 (a colleague's note cut checking of the evidence from 97% to 27% of runs), 2612.44916
+(a server can drop old tool results from its cache and keep the agent's messages; a client cannot),
+2612.44278 and 2612.43023. Three web searches found nothing newer. The OpenAI, Hugging Face and DeepMind
+feeds, Anthropic's news page and the Claude API release notes hold nothing new on harnesses since the
+last run, by title.
+
+Upstream since 28 December, 08:00 UTC, listed with `gh api`. opencode: 100 commits, 94 of them not named
+here before, 33 descriptions read, in `docs/comparisons/opencode.md`. Claude Code: three commits, in
+`docs/comparisons/claude-code.md`. codex: #71421, a terminal key. goose, dexto, gemini-cli, cline and
+aider: nothing. Earlier runs covered their commits in this run's report.
+
+Two new inber todos: `7911b1a5-1264-4a18-8cc9-59fdf3971984` (`fix_workspace` starts its child in the wrong
+worktree) and `0e446f22-03c6-4d42-9958-f17a5ad6faf5` (merge and reject do not check that the child has
+finished). None were held back by the cap. A third fault is in forge, not inber, and is noted in the first
+todo: a merge that conflicts is recorded as "merged", so `fix_workspace` then refuses it. The job's
+prompt still names port 8191 (open todo `45159e82`); this run used `localhost:8160/issues/items` with the
+service principal token.

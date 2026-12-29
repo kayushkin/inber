@@ -1535,3 +1535,34 @@ now work on Opus 4.8 and on Claude 5 models except Sonnet 5; the 2026-08-26 note
 `agentic-design-patterns.md` had them on Opus 5 only. On the 5.6 models this is no longer just a cache
 saving, because an edited `system` or `tools` is an error. inber edits `tools` when a person turns a
 tool off in a live session (`engine/engine.go:377`). Added to open todo `9efa5dcd`.
+
+## Harness-watch — 2026-12-29 ([2.1.354](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md)): a child sent back to its worktree must land in it
+
+This window has three commits: two to the `mods/` folder and
+[#116004](https://github.com/anthropics/claude-code/pull/116004), which makes a script refuse a flag
+value that starts with `-`. inber's own git commands already put `--` before file paths
+(`engine/workflow_git.go`). The 2.1.354 notes, read before for other points, list three worktree faults.
+One is "a background subagent with its own worktree editing your main checkout if it had changed nothing
+yet and was resumed".
+
+**inber's `fix_workspace` has the same fault every time.** It reopens the old worktree, points a copy of
+the agent's config at it (`server/workspace_tools.go:220-227`), then calls `Spawn` with only the agent's
+name and the task (`:239-243`). `Spawn` makes a new worktree from the default branch
+(`server/spawn.go:261-262`). The child is told it has the previous changes and has none. Run with
+forge's own package and one project: two fixes each started without the earlier work, and the third hit
+the limit of three workspaces, where `Spawn` falls back to the live checkout.
+
+- **What inber should consider:** how the workspace reaches the child, and whether a failed workspace
+  should stop a spawn. Filed as todo `7911b1a5-1264-4a18-8cc9-59fdf3971984`.
+
+**The merge and reject tools do not ask whether the child has finished**
+(`server/workspace_tools.go:46-89`, `:132-147`). A child's work is committed only when its turn ends, and
+the cleanup removes the worktree by force. Run the same way: with a new file not yet committed, the merge
+said `ok`, the worktree was deleted and the file never reached main. opencode
+[#75927](https://github.com/anomalyco/opencode/pull/75927) shows the other way: its cancel tool now says
+whether a job is running, finished or idle.
+
+- **What inber should consider:** refuse, wait or stop the child first. Filed as todo
+  `0e446f22-03c6-4d42-9958-f17a5ad6faf5`.
+
+Both need a forge with projects registered. inber's half of each was read, not run.
