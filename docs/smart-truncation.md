@@ -89,7 +89,7 @@ oversized content recoverable is `conversation.StashLargeContent`
 memory store, and the model reaches them with the **`memory_expand`** tool
 (`memory/tools.go:150`).
 
-Two limits worth stating plainly, because the point of that design is that the
+Three limits worth stating plainly, because the point of that design is that the
 pointer is only honest when the tool is actually on the wire:
 
 - It stashes large *messages*, not the tool-result truncation this document
@@ -99,6 +99,9 @@ pointer is only honest when the tool is actually on the wire:
   without `memory_expand`, and one holds neither — so
   `engine/lifecycle.go:77` only advertises the archive pointer when the agent
   actually has the tool.
+- `memory_expand`'s own answer goes through this truncation, so a stashed block
+  comes back as its first 2,000 and last 800 bytes under the default config
+  (todo `dc61a2cb`).
 
 ---
 

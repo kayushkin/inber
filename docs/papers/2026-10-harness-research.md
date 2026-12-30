@@ -41,7 +41,9 @@ Before building more on stashing, count how often a session calls `memory_expand
 stashed id compared with how many stashes it wrote. If the ratio is near the paper's, a stub
 with no write would cost less and lose nothing measurable. The local
 `~/.inber/memory.db` was last written 2026-03-25 and cannot answer this; the count has
-to come from memory-store and the session event log.
+to come from memory-store and the session event log. **[Counted 2026-12-30 from the 143 saved
+conversations: 16 distinct stashed blocks, 2 `memory_expand` calls on one, both answers cut. Close to the
+paper's. Todo `dc61a2cb`.]**
 
 # 2026-10-28 sweep
 

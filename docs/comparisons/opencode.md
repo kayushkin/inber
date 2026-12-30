@@ -2011,3 +2011,56 @@ warms none), #75987 (two answers to one permission request; inber has no approve
 #76909, #77122 and #76914 (reads the end of a finished stream in the background to keep an HTTP/1.1
 connection; Anthropic streams left alone). The rest are mostly desktop, renaming and Rust port work, read
 by title only.
+
+## Harness-watch — 2026-12-30 ([#77405](https://github.com/anomalyco/opencode/pull/77405), [#77312](https://github.com/anomalyco/opencode/pull/77312), [#77028](https://github.com/anomalyco/opencode/pull/77028)): do not cut what the model has not read
+
+**#77405** stops a media limit from dropping an attachment before the model has seen it once: a cut now
+starts at the newest batch.
+
+**inber does this to text.** A new message over about 6,000 bytes has its large blocks, or all of it, moved
+to memory before the first API call (`engine/turn_prepare.go:23-31`). The pointer left behind promises "full
+content", but `memory_expand`'s answer is cut to 2,800 bytes like any tool result
+(`session/truncate.go:141-169`). Run with inber's own two files: 8,937 bytes of short paragraphs reached the
+model as a 154-byte pointer, and recall gave back 2,741 bytes without the rule in the middle. A sub-agent's
+task and its result to an idle parent take the same path. Not seen in a real session, though the two times a
+model here did recall a stashed block, the answer was cut.
+
+- **What inber should consider:** whether to stash input before it has been read once, and whether recall is
+  exempt from the cut. Filed as todo `dc61a2cb-f639-4fca-8eea-59cd602c6b18`.
+
+**#77312** repairs a rule that came with 2.7.0: a sub-agent's report waits until the work below it is done.
+One leftover message in an idle descendant had held every later report for good, so the wait now counts only
+sessions that something will wake.
+
+**inber has no such wait.** A child that starts its own sub-agent and ends its turn is reported as completed
+(`server/spawn.go:379-489`). When that sub-agent finishes, the child runs again and its answer goes to the
+bus, not to its parent (`server/spawn_delivery.go:101-158`). Read, not run; no spawn here has gone two levels
+deep. Claude Code has an open report of the same sequence
+([#86963](https://github.com/anthropics/claude-code/issues/86963)).
+
+- **What inber should consider:** hold the report, or say that work is still running and report again. Filed
+  as todo `7c4cad90-5d65-4054-b617-bf99f52f08b1`, with prediction_001077.
+
+**#77028** made failed edits explain themselves: the first line that differs, line numbers for duplicate
+matches, and the path. In opencode's own test on four models, runs that passed every check rose from 64% to
+76% (p = 0.004) at the same cost. On six models without its code mode the gain was not significant (51% to
+55%, p = 0.28).
+
+- **What inber should consider:** its `edit_files` says only "old_text not found in <path>" or "matches N
+  times". That code is in llm-bridge-server (`internal/agents/tools/localtools/fs.go`), not here, so there
+  is no inber todo.
+
+**Checked against code.** #77273: Anthropic reports a reached spend limit as a 429 `rate_limit_error`, with
+the difference only in `error.details.error_code`. inber would mark the model unhealthy
+(`engine/failover.go:112-125`) and might fail over to another model on the same account. Through the bridge
+it records no health (`internal/modelstoreaccess/modelstoreaccess.go:188-189`), and no spend limit has been
+seen here, so this stays as prose. #77306 (compaction and cache-warming requests now send the turns' exact
+tool list) is added to open todo `8754300f`.
+
+Also read, nothing for inber: #77264 (in-place tool changes on by default; inber's side is todo `9efa5dcd`),
+#76500 (batching advice in the prompt: 7% fewer steps over 11 models, p = 0.059), #75857, #77274, #77254
+(inber's SDK reads the retry headers), #77262, #77222, #77432 (one bad path in the history failed every later
+request; inber falls back when a path does not resolve, `agent/path_identity.go:63-67`), #77282, #77279, #77277, #77251, #77219, #77213, #77206,
+#77362, #77364, #77356, #77378, #77301, #77293, #77433, #71679, #68757, #69090, #77367, #77318, #77336,
+#77346, #76950, #77146, #76994, #77211, #77241, #77297, #74201 and #77448. The rest are desktop, packaging
+and refactoring work, read by title only.

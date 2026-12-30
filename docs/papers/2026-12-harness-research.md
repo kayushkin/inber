@@ -1868,3 +1868,42 @@ finished). None were held back by the cap. A third fault is in forge, not inber,
 todo: a merge that conflicts is recorded as "merged", so `fix_workspace` then refuses it. The job's
 prompt still names port 8191 (open todo `45159e82`); this run used `localhost:8160/issues/items` with the
 service principal token.
+
+## 36. Say an interrupted call's outcome is unknown, and repeats nearly stop ([2612.46686](https://arxiv.org/abs/2612.46686))
+
+"Tell Only What You Know" cut tool calls short in 15 coding harnesses by stop, crash, timeout and
+compaction. In 144 of 226 cases the harness told the resumed model more or less than it knew, most often
+that a call had failed or been rejected when it might have finished or still be running. Its rule: record
+every call before running it, never drop it, and report only what is known. Two fixed messages, one for a
+stop and one for a crash, cut repeated actions from 203 of 315 runs to 11 of 314, over five harnesses and
+five model families. With the command still running at resume, "it may still be running" alone gave 10 double
+runs in 60; adding "check whether it took effect" and "wait for it, or stop it" gave 4 in 45.
+
+Wording has a limit. When a remote call was still running and could not be looked up, honest text still led
+to a repeat in 21 of 29 runs. With a status tool on the server, 0 of 15. Main sections read, not every table.
+
+- **What inber should consider:** its text is "[session interrupted — tool call was not completed]"
+  (`conversation/repair.go:12`), which claims what inber does not know. It does record calls before running
+  them (`agent/agent_run.go:441-443`). The paper's wording is now in open todo `4ad2254d`, and the remote
+  result in open todo `2959c54b`. No new todo.
+
+**2026-12-30 run.** One paper written up, entry 36, from the arXiv listing of Wednesday 30 December: the `new`
+pages of cs.SE, cs.CL, cs.AI, cs.MA and cs.LG, 438 new and cross-listed papers. A keyword filter kept 210,
+whose titles were read; 31 abstracts read. Abstracts only, nothing to add: 2612.45641 (one run before and one
+after a change calls 52% to 73% of do-nothing changes a gain or a loss), 2612.45789 (a stale handoff note is
+followed less when the fresh lookup is labeled as the later read), 2612.46389 (a filter that deletes
+suspicious text from tool output lets an attacker delete facts), 2612.45715 (of 14 programs that passed all
+their authors' tests, one passed all hidden tests) and 2612.46586. Three web searches found nothing newer.
+The OpenAI, Hugging Face and DeepMind feeds and Anthropic's news page hold nothing new on harnesses, by title.
+
+Upstream since 29 December, 10:00 UTC, listed with `gh api`. opencode: 92 commits, 90 not named here before,
+42 descriptions read, in `docs/comparisons/opencode.md`. Claude Code: four commits to its `mods/` folder.
+dexto #1510 (billing text) and gemini-cli #31018 (publishing): nothing. codex, goose, cline and aider: no
+commits. Earlier runs covered the rest of this run's report.
+
+Two new inber todos: `dc61a2cb-f639-4fca-8eea-59cd602c6b18` (a long new message is swapped for a pointer the
+model cannot fully read back) and `7c4cad90-5d65-4054-b617-bf99f52f08b1` (a sub-agent that delegates is
+reported as finished). None were held back by the cap. Two faults stay as prose in `opencode.md`: a spend
+limit counted against the model, not seen here, and bare edit errors, which are in llm-bridge-server. Open
+todos `4ad2254d`, `2959c54b` and `8754300f` gained a note. The job's prompt still names port 8191 (open todo
+`45159e82`); this run used `localhost:8160/issues/items` with the service principal token.
