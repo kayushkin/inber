@@ -2064,3 +2064,48 @@ request; inber falls back when a path does not resolve, `agent/path_identity.go:
 #77362, #77364, #77356, #77378, #77301, #77293, #77433, #71679, #68757, #69090, #77367, #77318, #77336,
 #77346, #76950, #77146, #76994, #77211, #77241, #77297, #74201 and #77448. The rest are desktop, packaging
 and refactoring work, read by title only.
+
+## Harness-watch — 2026-12-31 ([#77249](https://github.com/anomalyco/opencode/pull/77249), [#77410](https://github.com/anomalyco/opencode/pull/77410)): a reply that cannot be read is still a reply
+
+**#77249** ends an MCP call when its local server answers with something that is not valid JSON. The call used
+to stay open until a 12-hour limit. opencode now reads the `id` out of the broken line and fails that one call
+with "MCP server sent an invalid reply". If a whole valid reply follows other text on the line, it delivers
+that reply.
+
+**inber waits out its limit.** `deliver` drops any line that does not decode, as if the server were logging
+(`tools/mcp/client.go:213-215`). Run with inber's own transport code: a valid reply returned at once. A `NaN`
+in the result, text in front of a valid reply, and an error whose `code` is a string each took 30 seconds, and
+45 when the caller had set 45. The model is told "context deadline exceeded", so it blames a slow server.
+
+- **What inber should consider:** fail the one call at once when a broken line names a waiting `id`, and
+  record lines it drops. Added to open todo `fb0dd7cc`, which already covers this reader. Not seen in use.
+
+**#77410** moves tool guidance out of the fixed system prompt. It is sent as an instruction of its own, and a
+later change arrives as a `<system-update>` message, so the cached prompt stays as it was. inber's side of
+that is in open todos `d23b4a8b` and `21473046`.
+
+**Checking how inber shows its own prompt found a dead route.** `GET /api/sessions/{key}/context` decodes
+`system` as a string (`server/api_sessions_history.go:218`), but the log holds a list of blocks. The decode
+fails, the error is skipped, and the answer is empty with status 200. On a live server, 159 of 159 sessions
+with a logged request answered that way. The route beside it, `/timeline`, fails whole on a request line over
+1 MB (`session/timeline_jsonl.go:32`), and three 300 KB pictures in one conversation are enough.
+
+- **What inber should consider:** whether to keep the two routes, since the only client found is inber-cli.
+  Filed as todo `c80f2150-f0f2-4358-b3d3-2cc1a7c0588b`.
+
+**Beside it,** `POST /api/sessions/{key}/inject` ignores a body it cannot decode (`server/api_sessions.go:80`).
+It answers "injected" or "queued" and delivers an empty message. The bridge's route refuses the same body
+(`server/api_bridge.go:306`). Read, not run. Filed as todo `75a9b469-a423-4267-a8c3-2cb343486c11`.
+
+**Checked against code, no counterpart.** #77326 caps the prompt for a session title and turns cache writes off
+for it; inber's one-off calls set no cache markers. #77021: a blanket deny let an empty resource list through;
+inber's guard judges by tool name. #70766: a retried step printed its partial text twice; inber retries only on
+a context-length error, which comes before any text. #77438: a search of an unreadable folder looked like "no
+matches"; the shared search tool, in llm-bridge-server, returns ripgrep's own "Permission denied" line.
+
+Also read: #75816 (Code Mode on by default for most recent model families; Gemini and Grok stay off), #77544
+(retries on by default, in one layer only), #77589, #77333, #77332, #76890, #77573, #77559, #76962, #76978,
+#77455, #77112, #77088, #77142, #77621, #77625, #77607, #76698, #77465, #76521, #77616, #77612, #77608, #76523,
+#77321, #77325, #77493, #77492, #77543, #77483, #77242, #77291, #77609, #77613, #77627, #76850, #76840, #77013,
+#77037, #77030, #77010, #77600, #77520, #77444, #77539, #77165, #77557, #77331, #70403 and #77423. The rest were
+read by title only.

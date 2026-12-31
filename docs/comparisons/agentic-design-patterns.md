@@ -9441,6 +9441,12 @@ conversation.
   over-long records instead of aborting. Different files, different owners, and
   the answer to the first makes the second moot.
 
+**Added 2026-12-31: images are a shorter way to 1 MiB, and this is now filed.** Since `188f607` (2026-10-31)
+inber keeps tool images in the conversation, so each one is in every later `request` line. With a copy of the
+read loop, two 300 KB pictures were fine and a third made it fail with `token too long`. Still not seen in the
+field: of 651 transcripts the longest line is 177 KB and none holds an image. It is the second half of todo
+`c80f2150-f0f2-4358-b3d3-2cc1a7c0588b`.
+
 ## Harness-watch — 2026-09-04: a guard applied to the wrong thing, in five upstream repairs and two inber defects that were already written down and not yet filed
 
 The window is short — the 2026-09-03 sweep ended at 04:16Z, so the new material

@@ -520,3 +520,17 @@ it was taken out of the registry (`tools/tools.go:39-41`) and nothing calls `too
 - **What inber should consider:** before giving ripgrep back to an agent, take it off the read-only
   list, or refuse `--pre`, `--hostname-bin` and `-z` in its flags. Otherwise Observe mode, which
   promises no shell, would run any program the model names.
+
+## Harness-watch — 2026-12-31 ([#31123](https://github.com/google-gemini/gemini-cli/pull/31123)): the launch mode is a ceiling
+
+A gemini-cli session with nobody to ask could enter plan mode, call `exit_plan_mode`, and come out with every
+tool allowed. The mode the session was launched with is now the most it can return to.
+
+inber's mode cannot change while a session runs. A child can still have more than its parent: one spawned from
+an Assist session runs with no mode, which is decision 1 of open todo `9eeba694`.
+
+- **What inber should consider:** the same rule for children: a spawned session gets its parent's mode or a
+  stricter one. Added to that todo; no new one.
+
+Also read: [#31126](https://github.com/google-gemini/gemini-cli/pull/31126) checks shell substitutions with a
+scanner and a Bash parser together. inber parses no shell; Assist holds every shell call.
