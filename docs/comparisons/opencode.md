@@ -1421,6 +1421,8 @@ an unknown key and the command ran in the wrong checkout; 30 of about 15,000 scr
 Opus models): inber's server tools also decode into a struct and ignore unknown keys
 (`server/spawn_tools.go:105-114`), so `timeout` for `timeout_seconds` would give a child the
 default five minutes with no error. No such call was looked for in inber's logs, so no todo.
+(Looked for on 2027-01-01: none of 119 stored `spawn_agent` calls sent a name the tool did not have at the
+time. 11 `shell_commands` calls did; see `docs/papers/2027-01-harness-research.md`, entry 1.)
 [#68162](https://github.com/anomalyco/opencode/pull/68162) (the placeholder "(no output)" was
 stored as the command's output): inber writes its placeholder only in the display line
 (`engine/display_tools.go:149`). [#68182](https://github.com/anomalyco/opencode/pull/68182)
@@ -2108,4 +2110,32 @@ Also read: #75816 (Code Mode on by default for most recent model families; Gemin
 #77455, #77112, #77088, #77142, #77621, #77625, #77607, #76698, #77465, #76521, #77616, #77612, #77608, #76523,
 #77321, #77325, #77493, #77492, #77543, #77483, #77242, #77291, #77609, #77613, #77627, #76850, #76840, #77013,
 #77037, #77030, #77010, #77600, #77520, #77444, #77539, #77165, #77557, #77331, #70403 and #77423. The rest were
+read by title only.
+
+## Harness-watch — 2027-01-01 ([#77628](https://github.com/anomalyco/opencode/pull/77628), [#77838](https://github.com/anomalyco/opencode/pull/77838)): a stop is checked right before each tool starts
+
+**#77628.** When the first of three tool calls in one step stopped the run, a later tool still started in 10 of
+10 runs. opencode now checks the stop signal immediately before each tool runs, and it was 0 of 10.
+
+inber starts every later call of a batch after a stop (`agent/agent_run.go:434-588`).
+
+- **What inber should consider:** the same check, in its own loop. inber keeps and resumes its transcript, so a
+  skipped call still needs a result that says it was not run. Added to open todo `cba245be`.
+
+**#77836 and #77838** are the cost of holding a sub-agent's report until its own sub-agents finish. Held reports
+could wait for good when the last piece of work went away and nobody told the waiting parent. And a held
+sub-agent that was cancelled lost the text it had already written; the parent now gets it, labeled as partial.
+inber does not hold reports yet. Both are added to open todo `7c4cad90`, which asks whether it should.
+
+**Checked against code, no counterpart.** #77944: overwriting a file dropped its execute bit, because the new copy
+replaced the old one; inber's file tools write into the existing file, which keeps its mode. #77927: a few extra
+environment values replaced a process's whole environment; inber adds a session's values to the inherited ones
+(`tools/mcp/client.go:108-113`). #77863: two updates at once lost one of them; inber's agent settings route also
+reads, changes and writes a whole row with no lock (`server/api_agent_config.go:148-196`), but only a person
+changing settings calls it, so this stays as prose.
+
+Also read: #77905 (a plugin that edits the prompt must do so for compaction and cache-warming calls too, or the
+cached prefix differs), #77631 (a stop no longer ends commands already in the background; inber has none), #77835,
+#77565 (a cost the provider reports now beats the price list; inber reads no such field), #77778, #77517, #77948,
+#77946, #77910, #77862, #77857, #77852, #77831, #77811, #77796, #77623, #77646, #77885 and #77881. The rest were
 read by title only.
