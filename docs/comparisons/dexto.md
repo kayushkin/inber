@@ -642,3 +642,16 @@ inber has the same class of fault, already open as todo `3553efe9-d90e-4350-a33a
 - **What inber should consider:** dexto's answer is a third option for that todo: name the boundary by a message, not a position, so no rewrite of the slice can move it. inber's messages carry no ids, so this costs a field; the head-drop shift (`conversation/staged.go:58`) and the fork freeze (open todo `faf3a202-0ca2-4581-9be1-82e4e1bb8fdf`) would stop needing their own arithmetic. No new todo.
 
 [PR 1372](https://github.com/truffle-ai/dexto/pull/1372) the same day is evidence for open todo `4ad2254d-2973-44fa-8549-c8eaff242c83`: Dexto's relay marks a tool call left `running` by a failed try as "interrupted before its result was persisted. Its external effects are unknown", and the model now gets that sentence instead of a bare "already failed". inber still tells a resumed model the call "was not completed" (`conversation/repair.go:12`).
+
+## Harness-watch — 2027-01-02: a stopped reply's text goes into the next request ([PR 1511](https://github.com/truffle-ai/dexto/pull/1511))
+
+When someone stopped a reply, dexto left the half-written text out of the next request, so "go on" could start again
+from nothing. It now keeps the text, adds a note that the reply was stopped, and still drops its reasoning and tool
+calls. In their small try, "go on" continued prose and lists 6 times of 6, and a stopped code block 0 of 3.
+
+inber already does this on its Anthropic route (`agent/agent.go:594-603`). Its OpenAI-compatible route shows no text
+before a reply is complete, so there is none to keep. One difference: inber's note carries the raw error, which for a
+stop reads "context canceled", while dexto's says the reply was stopped and is continued only if asked.
+
+- **What inber should consider:** say in the note that the user stopped the reply, so the model can tell a stop from a
+  lost connection. Wording only, no todo.

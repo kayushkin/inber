@@ -11025,6 +11025,9 @@ transcripts** under `~/.inber/server/sessions`:
 | an image block prices its base64 payload at len/3 instead of ~(w·h)/750 — potentially ~100× | `grep` for `OfImage`/`ImageBlockParam`/`base64`/`MediaType` across the tree returns **zero non-test hits** | **latent, not live** — inber constructs no image blocks |
 
 So the whole of codex's change is, for inber today, a ~9% conservative bias in the safe direction.
+(2027-01-02: these figures are the JSON overhead only. On Claude 4.7 and newer, text itself runs to about 2.3
+characters a token against the 3 inber assumes, so the estimate is probably low there, not high. See
+`docs/comparisons/opencode.md`, 2027-01-02.)
 **Nothing filed.** Recording the numbers because the 9-11% figure is the thing a future sweep needs
 in order to not re-derive it, and because the image row becomes live the moment inber grows a tool
 that returns an image — at which point `estimateMarshalled` is a real defect and this table is the

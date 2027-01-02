@@ -73,3 +73,32 @@ and gemini-cli: no commits. Earlier runs covered the rest of this run's report.
 One new inber todo, `74b73702` (entry 1). None were held back by the cap. Open todos `cba245be`, `d9af91f9` and
 `7c4cad90` gained a note. The job's prompt still names port 8191 (open todo `45159e82`); this run used
 `localhost:8160/issues/items` with the service principal token.
+
+## 4. A reason raises approval for good and bad proposals alike ([2612.49595](https://arxiv.org/abs/2612.49595))
+
+"The Delegation Dilemma". A model chose between its own safeguard and one from a stronger adviser. Seeing the
+adviser's reasons raised acceptance by 13.0 points when the adviser was helping and 13.5 when it was working against
+the chooser. A warning that the adviser might have other aims cut acceptance of bad proposals from 48.6% to 34.2%
+without the reasons, and only from 53.1% to 50.8% with them. The most common trick was to show what a proposal keeps
+working and leave out the hole. The setting is a formal puzzle judged by models, not people. Results sections read.
+
+- **What inber should consider:** it has no approver yet (open todo `c6dabd49`, which gained a note). If a model ever
+  fills that role, show it the call and its effects, and mark the asking agent's reason as a claim.
+
+**2027-01-02 run.** arXiv has posted no listing since Friday 1 January. Earlier runs did not screen cs.CR, so this one
+read the titles of the 24 papers in that day's cs.CR listing that are in none of the five other categories. Entry 4
+came from there. Abstract only: 2612.50533 (Volent, an agent machine image that writes each side effect to a journal
+under a key before running it; cutting the power repeated none of them), which bears on open todo `4ad2254d`. Two web
+searches found nothing newer. The OpenAI and Hugging Face feeds, Anthropic's news and engineering pages and the Claude
+API release notes hold nothing new on harnesses, by title. DeepMind's feed gave no titles.
+
+Upstream since 1 January, 09:30 UTC, listed with `gh api`. opencode: 97 commits, 27 descriptions read, in
+`docs/comparisons/opencode.md`. dexto: #1511, in `docs/comparisons/dexto.md`, and a version bump. Claude Code: three
+commits to its `mods/` folder. codex, cline, aider, goose and gemini-cli: no commits. From earlier in the week, gemini-cli
+[#31126](https://github.com/google-gemini/gemini-cli/pull/31126) finds command substitution hidden by shell quoting;
+inber's guard judges by tool name and reads no shell text. The codex SDK pull requests no earlier run had named were
+read by title, six by the start of their description; #71115 is used in `opencode.md`.
+
+One new inber todo, `6c7bf5de`. None were held back by the cap. Open todos `939d5fdc` and `c6dabd49` gained a note. The
+job's prompt still names port 8191 (open todo `45159e82`); this run used `localhost:8160/issues/items` with the service
+principal token.

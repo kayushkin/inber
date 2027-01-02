@@ -2139,3 +2139,41 @@ cached prefix differs), #77631 (a stop no longer ends commands already in the ba
 #77565 (a cost the provider reports now beats the price list; inber reads no such field), #77778, #77517, #77948,
 #77946, #77910, #77862, #77857, #77852, #77831, #77811, #77796, #77623, #77646, #77885 and #77881. The rest were
 read by title only.
+
+## Harness-watch — 2027-01-02 ([#77005](https://github.com/anomalyco/opencode/pull/77005), [#78080](https://github.com/anomalyco/opencode/pull/78080)): a resume that lists no MCP servers, and a token estimate that runs low
+
+**#77005.** When a client attached to a session again and left an MCP server out, opencode kept the server running.
+The list a client sends is now the whole list, so a server left out is stopped.
+
+inber has this fault when the last server goes. llm-bridge then says the session "starts with no MCP servers" and
+sends no `mcp_servers` field. inber reads a missing field as "keep what was recorded" (`server/api_bridge.go:589`) and
+restarts the old servers with the session's fresh token (`:603-604`). Run with inber's own MCP files and the resume code
+copied, stand-ins for the rest: the removed tool still answered. An explicit `{}` stopped it.
+
+- **What inber should consider:** decide which side says "none", the wrapper by always sending the field or inber by
+  reading a missing one as none. Filed as todo `6c7bf5de-65cf-4966-8d39-30cfbed8c3a2`.
+
+codex [#71115](https://github.com/openai/codex/pull/71115) shows the careful way to replace a server: refuse new calls,
+wait for the running ones, then close. inber closes the old one at once (`server/session_mcp.go:185`). In the same todo.
+
+**#78080.** Over 43 models, characters divided by 4 came out 1.78 times too low on Claude 5. Their fit for Claude 4.7
+and newer is about 2.3 characters a token. inber counts 3 over the message's JSON, which adds 9 to 11%, so its
+estimate should be about 15% low on those models. That is worked out, not measured, and it reverses the "slightly
+high, the safe direction" in `conversation/manage_text_utils.go:98-100`. The gates fire at half the window, so no
+request overflows from this alone.
+
+opencode took it back the same day ([#78184](https://github.com/anomalyco/opencode/pull/78184)): higher estimates pushed ordinary compactions over their
+limit, which flattened the history to plain text and lost the cache.
+
+- **What inber should consider:** change the estimate and the thresholds tuned against it together, or use the
+  provider's own count from the last call. Added to open todo `939d5fdc`.
+
+**Checked against code, no counterpart.** #76653: an approval request showed the contents of files outside the
+workspace before anyone answered; inber has no approval request yet. #77973: a refreshed sign-in token was lost when
+the process closed; inber refreshes none. #78028: child processes inherited telemetry credentials; inber's MCP servers
+and shell inherit its whole environment, which is open todo `51822d74`.
+
+Also read: #78095 (a summary cut short because the window was full is retried smaller; taken back with #78080), #78026
+(shell commands are left out of traces by default, since they can hold secrets), #78039, #70211, #78035, #78154,
+#78198, #77657, #77004, #78183, #78158, #77923, #78116, #78115, #78117, #78125, #78032, #78031, #72177, #77893 and
+#78019. The rest were read by title only.
